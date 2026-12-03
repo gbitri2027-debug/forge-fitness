@@ -1,4 +1,4 @@
-const CACHE='forge-core-v1.3.0-ui';
+const CACHE='forge-core-v1.3.1-home-weekly';
 const FILES=['./','./index.html','./styles.css','./forge-ui.css','./forge-ui.js','./app.js','./firebase-config.js','./sync-core.mjs','./sync-client.mjs','./manifest.webmanifest','./assets/icon.svg','./assets/icon-192.png','./assets/icon-512.png'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('forge-core-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
