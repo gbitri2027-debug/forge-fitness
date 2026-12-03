@@ -171,3 +171,66 @@ select.control:focus-visible,
   .add-row { min-height: 44px; }
   html { -webkit-text-size-adjust: 100%; }
 }
+
+/* v1.4 — responsive cards, form controls and exercise illustrations */
+.layout,.main,.grid,.split,.split-equal,.card,.program-card,.session-block {min-width:0;}
+.grid > *, .split > *, .split-equal > *, .row > *, .session-top > * {min-width:0;}
+.program-card {display:flex;flex-direction:column;gap:12px;padding:17px;}
+.program-card h2 {margin-top:0!important;line-height:1.2;font-size:21px;}
+.program-card p {margin:0;line-height:1.55;}
+.program-card > .row.wrap {margin:0!important;}
+.program-actions {display:flex;gap:8px;margin-top:auto;padding-top:4px;}
+.program-actions .btn {flex:1 1 0;white-space:nowrap;min-width:0;}
+.program-card .tag {max-width:100%;white-space:normal;}
+.btn {line-height:1.25;font-weight:700;border-radius:10px;text-align:center;white-space:normal;overflow-wrap:normal;word-break:normal;}
+.workout-exercise-details {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;}
+.workout-exercise-details .btn {border-color:var(--border);color:var(--accent2);}
+.workout-table-scroll {width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;}
+.exercise-illustration {margin-bottom:16px;}
+.exercise-illustration .section-header {margin-top:0;}
+.exercise-art {display:block;width:100%;max-height:520px;object-fit:contain;background:#fff;border-radius:12px;border:1px solid var(--border);}
+.illustration-empty {display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;min-height:145px;padding:18px;border:1px dashed #484a54;border-radius:12px;color:var(--muted);}
+.illustration-empty > span:first-child {font-size:30px;color:var(--accent2);}
+.illustration-empty b {color:var(--text);}
+.illustration-actions {display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;}
+.illustration-actions .btn {flex:1 1 auto;}
+.exercise-muscles {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px;}
+.exercise-muscles > div {background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:12px;}
+.exercise-muscles b {display:block;margin-top:5px;color:var(--accent2);overflow-wrap:anywhere;}
+.exercise-muscles > div:only-child {grid-column:1/-1;}
+@media(max-width:800px){
+ html,body,#app {width:100%;max-width:100%;min-width:0;}
+ body {overflow-x:hidden;}
+ .layout {width:100%;max-width:100%;}
+ .main {width:100%;max-width:720px;padding-inline:16px;}
+ .grid.cols-2,.grid.cols-3,.split-equal {grid-template-columns:minmax(0,1fr);}
+ .program-grid {grid-template-columns:minmax(0,1fr)!important;gap:12px;}
+ .page-header,.page-actions,.card-head,.session-top {flex-wrap:wrap;}
+ .page-actions {width:100%;}
+ .page-actions .btn {flex:1 1 140px;}
+ .card,.program-card {width:100%;max-width:100%;}
+ .program-actions .btn,.btn {min-height:44px;padding:10px 12px;font-size:14px;}
+ .btn.small {min-height:40px;padding:8px 10px;font-size:13px;}
+ .btn.icon {padding:0;}
+ .row.between {flex-wrap:wrap;}
+ .row > .btn {flex-shrink:0;}
+ .session-top > .row {flex-wrap:wrap;}
+ input:not([type=checkbox]):not([type=radio]),select,textarea,.field input,.field select,.field textarea,.control,.set-table input,.set-table select,.exercise-note input {font-size:16px!important;}
+ .set-table {min-width:440px;}
+ .set-table input {padding:8px 3px;}
+ .set-table .tiny-btn {min-width:27px;padding:0 4px;}
+ .filters .field {flex:1 1 145px;min-width:0!important;}
+ .bottom-nav button {min-width:0;flex:1 1 0;}
+ .workout-sticky {top:calc(6px + env(safe-area-inset-top,0px));}
+ .modal-overlay {padding-inline:12px;}
+ .modal {width:100%;max-width:100%;padding:16px;}
+ .modal-actions .btn {flex:1 1 auto;}
+}
+@media(max-width:380px){
+ .main {padding-inline:12px;}
+ .program-actions {flex-wrap:wrap;}
+ .program-actions .btn {flex:1 1 125px;}
+ .exercise-muscles {grid-template-columns:1fr;}
+ .hero-actions .btn {flex:1 1 125px;}
+ .head-right .tag {max-width:100px;overflow:hidden;text-overflow:ellipsis;}
+}
