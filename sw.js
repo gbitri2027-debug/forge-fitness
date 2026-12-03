@@ -1,5 +1,5 @@
-const CACHE='forge-core-v1.3.2-home-recovery';
-const FILES=['./','./index.html','./styles.css','./forge-ui.css','./forge-ui.js','./app.js','./firebase-config.js','./sync-core.mjs','./sync-client.mjs','./manifest.webmanifest','./assets/icon.svg','./assets/icon-192.png','./assets/icon-512.png'];
+const CACHE='forge-core-v1.3.3-home-recovery';
+const FILES=['./','./index.html','./styles.css','./forge-ui.css','./forge-ui.js','./app.js','./app.js?v=1.3.3','./firebase-config.js','./sync-core.mjs','./sync-client.mjs','./manifest.webmanifest','./assets/icon.svg','./assets/icon-192.png','./assets/icon-512.png'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('forge-core-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',event=>{
