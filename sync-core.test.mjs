@@ -57,3 +57,14 @@ test('reject unsupported and oversized documents',()=>{
 test('object property insertion order does not create duplicate conflicts',()=>{
  assert.equal(sameValue({id:'w1',notes:'done',sets:[{reps:8,weight:60}]},{sets:[{weight:60,reps:8}],notes:'done',id:'w1'}),true);
 });
+
+test('nutrition estimate payload round-trips with legacy data and saved meal snapshots',()=>{
+ const before=newState();
+ before.foodLogs.push({id:'legacy',foodId:'f-rice',amount:100,unit:'g'});
+ const after=structuredClone(before);
+ const item={id:'estimate',date:'2026-12-04',smart:{source:'photo',range:{kcal:[240,580],protein:[20,40]}}};
+ after.foodLogs.push(item);
+ after.savedMeals.push({id:'template',items:[{smart:structuredClone(item.smart)}]});
+ const changed=changedRecords(before,after);
+ assert.deepEqual(applyRecords(structuredClone(before),changed),after);
+});

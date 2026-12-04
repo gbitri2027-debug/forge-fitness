@@ -1,8 +1,10 @@
-# FORGE Fitness 1.2 — private device sync, still free
+# FORGE Fitness 1.5.0
 
 FORGE is a sporty offline-first workout, body, nutrition, cardio, and sleep tracker. It saves immediately to IndexedDB. Version 1.2 **adds optional private synchronization** between your MacBook and iPhone using Firebase's no-billing Spark plan and Cloud Firestore.
 
 **Read [FREE-SYNC-SETUP.md](FREE-SYNC-SETUP.md) before changing your app.** It contains the exact step-by-step process for creating a no-billing project, publishing secure rules, configuring the public web app, safeguarding backups, updating GitHub Pages, and safely merging existing Mac/iPhone data.
+
+Smart Nutrition adds on-device food photo suggestions, portion-based ranges, barcode lookups, and nutrition label OCR. See the [v1.5.0 changelog](CHANGELOG.md) for coverage, data sources and offline behavior.
 
 ## Absolute €0 rule
 
@@ -14,7 +16,7 @@ FORGE is a sporty offline-first workout, body, nutrition, cardio, and sleep trac
 
 ## What stays local?
 
-- Every screen and feature works with no Firebase configuration. The new code is opt-in.
+- The app works with no Firebase configuration. Cloud synchronization is opt-in.
 - Existing IndexedDB storage and v1 backup format are preserved.
 - Unfinished workout sessions and active GPS recording remain only on the device currently running them.
 - JSON exports are still necessary: cloud sync is **not** a replacement for backups.

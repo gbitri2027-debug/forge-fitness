@@ -234,3 +234,11 @@ select.control:focus-visible,
  .hero-actions .btn {flex:1 1 125px;}
  .head-right .tag {max-width:100px;overflow:hidden;text-overflow:ellipsis;}
 }
+
+/* Smart Nutrition */
+.nutrition-method { margin-top: 12px; }
+.nutrition-files { gap: 8px; }
+.nutrition-files label { position: relative; }
+.nutrition-files input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.nutrition-files label:focus-within { outline: 2px solid currentColor; outline-offset: 3px; }
+.nutrition-ocr { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12rem; overflow: auto; }

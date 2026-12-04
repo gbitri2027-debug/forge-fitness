@@ -1,0 +1,14 @@
+# Changelog
+
+## 1.5.0 — Smart Nutrition
+
+- Capture or upload a food photo and review suggestions from a Food-101 classifier running on your device. The first run downloads the open model and runtime. Photos and recognized label text stay on the device.
+- Choose a matching food reference and, optionally, a small or large portion. Calories, protein, carbs and fat display as ranges. These ranges depend on reference ingredients and portion assumptions. The classifier can confuse dishes and has no way to measure portions, identify hidden ingredients or reliably reject non-food photos. The estimate list covers a limited set of foods.
+- Scan a barcode from a photo or type it to look up package data in Open Food Facts. The lookup sends the barcode and needs internet. Review the data against the package and fill in missing values.
+- Read English or Italian nutrition labels with on-device OCR. Review the extracted values and choose the label column. Multiple columns, percent daily values or unclear units can require manual entry.
+- View daily and meal nutrition ranges alongside manual entries. Goal bars and the seven-day calorie chart use estimate midpoints. Saved meals, CSV exports and v1 JSON backups preserve the new values.
+- Update the Settings version and offline app cache. The existing IndexedDB schema, Firebase sync record types and exercise-illustration backup format are preserved.
+
+Optional scanning dependencies download on first use and may need internet again when browser caches are cleared or unavailable. Manual logging, saved meals and reference estimates remain available offline.
+
+Recognition uses the [Food-101 Swin ONNX model](https://huggingface.co/onnx-community/swin-finetuned-food101-ONNX) with Transformers.js. Label OCR uses [Tesseract.js](https://github.com/naptha/tesseract.js). Barcode decoding falls back to [ZXing](https://github.com/zxing-js/library). Package data comes from [Open Food Facts](https://world.openfoodfacts.org/) under its [open data terms](https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/#before-you-start).

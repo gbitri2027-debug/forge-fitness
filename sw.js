@@ -1,5 +1,5 @@
-const CACHE='forge-core-v1.4.0-exercise-details';
-const FILES=['./','./index.html','./styles.css','./forge-ui.css','./forge-ui.css?v=1.4.0','./forge-ui.js','./forge-ui.js?v=1.4.0','./app.js','./app.js?v=1.4.0','./firebase-config.js','./sync-core.mjs','./sync-client.mjs','./manifest.webmanifest','./assets/icon.svg','./assets/icon-192.png','./assets/icon-512.png'];
+const CACHE='forge-core-v1.5.0-smart-nutrition';
+const FILES=['./','./index.html','./styles.css','./forge-ui.css','./forge-ui.css?v=1.5.0','./forge-ui.js','./forge-ui.js?v=1.5.0','./app.js','./app.js?v=1.5.0','./nutrition-core.js?v=1.5.0','./nutrition-ui.js?v=1.5.0','./nutrition-scanners.mjs','./nutrition-recognition.mjs','./firebase-config.js','./sync-core.mjs','./sync-client.mjs','./manifest.webmanifest','./assets/icon.svg','./assets/icon-192.png','./assets/icon-512.png'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('forge-core-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',event=>{
