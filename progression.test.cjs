@@ -79,3 +79,24 @@ test('Rome DST and UTC midnight, malformed facts and future records',()=>{
   assert.ok(!A.validFact({...entry('rest',0),date:'2026-02-31'}));
   const s=fixture();s.workouts.push(workout(1));assert.equal(read(s,0).balance,0);
 });
+test('two offline devices converge with independent facts and repeated cloud deliveries',()=>{
+  const core=require('./sync-core.mjs');
+  const left=train(fixture(),36),right=structuredClone(left);
+  left.progressionFacts.push(entry('plan',31,{days:[1,3]}));
+  right.progressionFacts.push(entry('pause',33,{end:date(60),reason:'Illness'}));
+  const remote=x=>[...core.flatten(x).values()].map(row=>({...row,rev:1,deleted:false}));
+  const a=core.makeInitialMerge(left,remote(right),()=>assert.fail()).merged;
+  const b=core.makeInitialMerge(right,remote(left),()=>assert.fail()).merged;
+  core.applyRecords(a,remote(b));core.applyRecords(a,remote(b));
+  assert.equal(a.progressionFacts.length,3);assert.deepEqual(read(a,120),read(b,120));
+  assert.equal(read(a,120).history.filter(x=>x.type==='Inactivity').length,6);
+});
+test('sustained partial maintenance loss requires repeated misses, no idle double charge',()=>{
+  const s=fixture([0,1,2,3,4]);
+  for(let i=-100;i<0;i++)s.workouts.push(workout(i));
+  for(let i=0;i<100;i+=7)s.workouts.push(workout(i));
+  assert.equal(read(s,28).balance,10500);
+  const a=read(s,100);
+  assert.ok(a.history.some(h=>h.type==='Low adherence'));
+  assert.ok(!a.history.some(h=>h.type==='Inactivity'));
+});

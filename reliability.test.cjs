@@ -14,7 +14,7 @@ function harness(){
     FormData:class{constructor(form){this.entries=()=>Object.entries(form.data)}},confirm:()=>true
   });
   const run=script=>vm.runInContext(script,context);
-  for(const name of ['nutrition-core.js','nutrition-ui.js','app.js'])
+  for(const name of ['progression.js','nutrition-core.js','nutrition-ui.js','app.js'])
     run(source(name).replace('window.FORGE_HOST.ready=init();',''));
   const transactions=[];
   context.mockDB={transaction(){
@@ -287,10 +287,14 @@ test('release: offline boot keeps v1 stores, preferences, current workout and il
   }};
   context.navigator.onLine=false;
   await run('init()');
-  assert.deepEqual(host.getState(),structuredClone(saved));
+  const migrated=host.getState();
+  assert.equal(migrated.progressionFacts.length,1);
+  assert.equal(migrated.progressionFacts[0].type,'start');
+  assert.deepEqual({...migrated,progressionFacts:[]},structuredClone(saved));
   run("state.activeWorkout.exercises[0].sets[0].reps=12;save()");
   await host.durable();
   await run('state=defaultState();init()');
+  assert.deepEqual(host.getState().progressionFacts,migrated.progressionFacts);
   assert.equal(host.getState().activeWorkout.exercises[0].sets[0].reps,12);
   assert.equal(host.getState().settings.restSeconds,105);
   assert.equal(run("exerciseIllustrations['db-bench']"),'data:image/jpeg;base64,YQ==');
@@ -346,4 +350,25 @@ test('release: restore historical v1.5 fractional loads without rounding',()=>{
     return validateBackup({app:'FORGE',schemaVersion:1,data}).workouts[0].exercises[0].sets[0].weight;
   })()`);
   assert.equal(weight,11.25);
+});
+test('Stage A backup round trip, legacy import, invalid protection and aborted replacement',async()=>{
+  const {run,transactions,host}=harness();
+  run(`initializeProgression(state);state.progressionFacts.push(Ascension.fact(uid(),'pause',Date.now(),{end:'2199-01-01',reason:'Deload'}));
+    const backup={app:'FORGE',schemaVersion:1,data:JSON.parse(JSON.stringify(state))};`);
+  assert.deepEqual(structuredClone(run('validateBackup(backup)')),host.getState());
+  run("backup.data.progressionFacts[1].reason='unknown'");
+  assert.throws(()=>run('validateBackup(backup)'),/progression/);
+  run('delete backup.data.progressionFacts');
+  const before=host.getState(),write=run('replaceLocal(validateBackup(backup))');
+  assert.equal(transactions[0].writes.state.progressionFacts.length,1);
+  transactions[0].abort();await assert.rejects(write);
+  assert.deepEqual(host.getState(),before);
+});
+test('schedule changes share a durable write with preferences',async()=>{
+  const {run,transactions,host}=harness();
+  run(`initializeProgression(state);update(s=>{const p=homeWeeklyProgram();s.programs.push(p);s.settings.selectedProgramId=p.id;s.settings.scheduleMode='fixed'},false)`);
+  const data=transactions[0].writes.state;
+  assert.deepEqual(data.progressionFacts.at(-1).days,[0,1,2,3,4,5]);
+  assert.equal(data.settings.selectedProgramId,data.programs[0].id);
+  transactions[0].oncomplete();await host.durable();
 });

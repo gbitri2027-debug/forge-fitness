@@ -12,7 +12,7 @@ let statusLabel=configured?'Not signed in':'Not configured',error='',busy=false,
 let restoring=false,startingSession=false;
 let syncTimer=null,activeSync=null,runAgain=false,authReady=false,initialSettingsConflict=null,sdkStarting=false,preparedMerge=null;
 const deviceId='device-'+uid();
-const labels={exercises:'Exercises',programs:'Programs',workouts:'Workouts',bodyRecords:'Body',goals:'Goals',foodsCustom:'Custom foods',savedMeals:'Saved meals',foodLogs:'Food logs',cardioSessions:'Cardio',sleepRecords:'Sleep',settings:'Preferences',favorites:'Favorites',foodFavorites:'Food favorites'};
+const labels={progressionFacts:'Progression',exercises:'Exercises',programs:'Programs',workouts:'Workouts',bodyRecords:'Body',goals:'Goals',foodsCustom:'Custom foods',savedMeals:'Saved meals',foodLogs:'Food logs',cardioSessions:'Cardio',sleepRecords:'Sleep',settings:'Preferences',favorites:'Favorites',foodFavorites:'Food favorites'};
 
 function notify(){
   const status=$safe('#forge-sync-pill');if(status){status.textContent=statusLabel;status.title=error||'';}
@@ -160,7 +160,7 @@ try{
 const current=host.getState(),remote=await fetchCloud();
 maybeBackup();
     const result=makeInitialMerge(current,remote,uid);
-    const fresh=COLLECTIONS.every(k=>!current[k]?.length)&&!current.activeWorkout&&!current.activeCardio&&!current.favorites?.length&&!current.foodFavorites?.length;
+    const fresh=COLLECTIONS.filter(k=>k!=='progressionFacts').every(k=>!current[k]?.length)&&!current.activeWorkout&&!current.activeCardio&&!current.favorites?.length&&!current.foodFavorites?.length;
     if(fresh){
       const remoteSettings=remote.find(x=>x.kind==='settings'&&!x.deleted);
       if(remoteSettings){result.merged.settings={...current.settings,...remoteSettings.value};result.settingConflicts=[];}
@@ -219,7 +219,8 @@ async function recoverOfflineChanges(){
   const knownCount=Object.entries(baseline).filter(([key,base])=>
     COLLECTIONS.includes(key.split('::')[0])&&!base.deleted).length;
   // A vanished entire IndexedDB state is more likely storage loss than intended mass deletion.
-  if(knownCount>0 && missing.length===knownCount && COLLECTIONS.every(kind=>!(host.getState()[kind]||[]).length) && !Object.keys(meta.pending||{}).length){
+  if(missing.some(([key])=>key.startsWith('progressionFacts::')) ||
+    (knownCount>0 && missing.length===knownCount && COLLECTIONS.filter(kind=>kind!=='progressionFacts').every(kind=>!(host.getState()[kind]||[]).length) && !Object.keys(meta.pending||{}).length)){
     meta.enabled=false;enabled=false;await saveMeta();
     setStatus('Local data needs review','Many previously synced records are missing locally. Automatic uploads are paused. Export a backup and review before reconnecting.');
     return false;

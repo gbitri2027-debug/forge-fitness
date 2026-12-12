@@ -1,7 +1,7 @@
 /* FORGE sync: pure data transformations. No network or browser dependencies. */
 export const COLLECTIONS = Object.freeze([
   'exercises', 'programs', 'workouts', 'bodyRecords', 'goals',
-  'foodsCustom', 'savedMeals', 'foodLogs', 'cardioSessions', 'sleepRecords'
+  'foodsCustom', 'savedMeals', 'foodLogs', 'cardioSessions', 'sleepRecords', 'progressionFacts'
 ]);
 export const SINGLETONS = Object.freeze(['favorites', 'foodFavorites', 'settings']);
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);

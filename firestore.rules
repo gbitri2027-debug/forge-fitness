@@ -15,7 +15,7 @@ service cloud.firestore {
         ]) &&
         request.resource.data.kind in [
           'exercises','programs','workouts','bodyRecords','goals',
-          'foodsCustom','savedMeals','foodLogs','cardioSessions','sleepRecords',
+          'foodsCustom','savedMeals','foodLogs','cardioSessions','sleepRecords','progressionFacts',
           'favorites','foodFavorites','settings'
         ] &&
         request.resource.data.entityId is string &&

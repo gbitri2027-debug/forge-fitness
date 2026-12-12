@@ -1,5 +1,5 @@
 // The default waiting phase keeps the active shell in place until its last tab closes.
-const VERSION='1.6.0';
+const VERSION='1.7.0-dev.A';
 const scope=new URL(self.registration.scope);
 const prefix='forge-core:'+scope.pathname+':';
 const CACHE=prefix+VERSION;
@@ -8,7 +8,7 @@ const shell=[
   './assets/icon-192.png','./assets/icon-512.png','./sync-core.mjs',
   './nutrition-scanners.mjs','./nutrition-recognition.mjs',
   ...['styles.css','forge-ui.css','firebase-config.js','nutrition-core.js',
-      'nutrition-ui.js','app.js','sync-client.mjs','forge-ui.js'].map(file=>'./'+file+'?v='+VERSION)
+      'nutrition-ui.js','progression.js','app.js','sync-client.mjs','forge-ui.js'].map(file=>'./'+file+'?v='+VERSION)
 ].map(path=>new URL(path,scope).href);
 
 self.addEventListener('install',event=>{
