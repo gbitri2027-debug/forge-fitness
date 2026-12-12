@@ -49,3 +49,6 @@ Dashboard opens Missions directly. Compact collection pages show 12 entries, con
 
 ## C5
 Freeze the activation baseline at first local change, including partial periods. Require consecutive protected days for Soft Landing. Preserve all prior XP rates and limits.
+
+## D1
+Use a shared 100 unit grid and fixed safe geometry. The registry tracks 151 rank and achievement designs, 20 medals and two system glyphs. Concealed artwork is neutral.
