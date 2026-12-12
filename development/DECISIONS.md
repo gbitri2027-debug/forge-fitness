@@ -37,3 +37,6 @@ Legacy unmarked paired weights count once. Preserve the chosen track when editin
 
 ## C1
 Read canonical Stage A and B records, then credit eligible awards through the same XP post function. Per-slug first crossings survive later losses. Rank bonuses fire only after a real crossing, and the per-replay ID set bounds chained crossings. No bonus multiplier, extra AP or direct balance writes. Historical evidence is separate from mission activation.
+
+## C2
+Use sparse plan snapshots, week boundaries and source evidence to generate objectives rather than storing thousands of missions. Protected expiration costs zero. Initial reward amounts meet the progression target without additional tuning.

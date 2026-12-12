@@ -48,7 +48,7 @@ function validFact(f){
       f.days.every(d=>Number.isInteger(d)&&d>=0&&d<=6)&&new Set(f.days).size===f.days.length;
     case 'pause':return valid(f.end)&&f.end>=f.date&&config.reasons.includes(f.reason);
     case 'end':return keyOK(f.target);
-    case 'athlete':case 'rest':return true;
+    case 'athlete':case 'rest':case 'campaign':case 'context':case 'brief':case 'substitute':case 'quest':return true;
     default:return false;
   }
 }

@@ -47,3 +47,54 @@ test('no historical schedule invention, no food restriction targets or endless c
   const r=read(s,63);assert.equal(item(r,'cadence').current,0);assert.ok(item(r,'fuel').unlocked);
   assert.equal(r.xp.history.filter(x=>x.id==='achievement/return').length,1);
 });
+const {activate,project,Calendar}=require('./development/rewards-fixtures.cjs');
+const active=(r,period)=>r.objectives.filter(x=>x.period===period&&x.status==='Active');
+test('calendar is stable within a period, Monday and month boundaries are inclusive',()=>{
+  const s=activate(state());
+  const a=project(s,0),b=project(s,6),c=project(s,7);
+  assert.deepEqual(active(a,'weekly').map(x=>x.id),active(b,'weekly').map(x=>x.id));
+  assert.equal(active(c,'weekly').length,2);
+  assert.equal(c.objectives.find(x=>x.id===active(a,'weekly')[0].id).status,'Expired');
+  assert.equal(active(project(s,26),'monthly')[0].end,'2026-01-31');
+  assert.equal(active(project(s,27),'monthly')[0].start,'2026-02-01');
+  assert.equal(Calendar.monthEnd('2028-02-15'),'2028-02-29');
+  assert.ok(active(a,'daily').length<=3);
+});
+test('rest, protection and pre-week substitution exclude extra training',()=>{
+  const s=activate(state(),['mobility']);
+  session(s,0,['cat-cow']);s.progressionFacts.push(entry('rest',1));
+  assert.deepEqual(active(project(s,1),'daily').map(x=>x.metric).sort(),['nutrition','recovery'].sort().map(x=>x==='nutrition'&&A.number(date(1))%2?'sleep':x).sort());
+  s.progressionFacts.push(entry('pause',2,{end:date(6),reason:'Injury'}),entry('substitute',4),entry('substitute',5));
+  const r=project(s,4);
+  assert.equal(active(r,'daily').length,1);assert.equal(r.medals.length,0);
+  assert.ok(r.objectives.some(x=>x.period==='weekly'&&x.status==='Protected expiration'));
+  assert.ok(!r.objectives.some(x=>x.status==='Protected expiration'&&x.completed));
+  assert.equal(active(project(s,7),'weekly').at(-1).metric,'nutrition');
+});
+test('equipment constraints and flex schedule avoid unsupported movement demands',()=>{
+  const s=state();s.settings={environment:'home',homeEquipment:['Bodyweight'],selectedProgramId:'p',scheduleMode:'fixed',days:1};
+  s.programs=[{id:'p',sessions:[{weekday:1,exercises:[{exerciseId:'db-bench'},{exerciseId:'cat-cow'}]}]}];
+  s.goals=[{metric:'cardio'}];
+  const p=Calendar.plan(s,lookup);assert.deepEqual(p.focus[1],['mobility']);assert.equal(p.goal,'cardio');
+  s.settings.scheduleMode='flex';assert.deepEqual(Calendar.plan(s,lookup).focus,{});
+});
+test('monthly completion persists, edits correct credits and repeated replay does not farm medals',()=>{
+  const s=activate(build('Home',16));const r=project(s,112),again=project(s,112);
+  assert.ok(r.medals.length>=3);assert.deepEqual(r.medals,again.medals);
+  const claims=r.xp.history.filter(x=>['daily','weekly','monthly','achievement'].includes(x.type));
+  assert.equal(claims.length,new Set(claims.map(x=>x.id)).size);assert.ok(claims.every(x=>x.extra===0));
+  assert.equal(project(s,250).medals.length,r.medals.length);
+  s.workouts=[];assert.equal(project(s,112).medals.length,0);
+});
+test('historical eligibility never retro-generates earlier challenges',()=>{
+  const s=activate(build('Home',8),['resistance'],'',50);
+  const r=project(s,51);
+  assert.ok(r.objectives.every(o=>o.start>=date(50)));assert.ok(!r.medals.length);
+  assert.ok(item(r,'ten').historical);
+});
+test('high adherence and rank adapt difficulty, weekly limit survives bonus stacking',()=>{
+  const r=project(activate(build('Stacking',120)),840);
+  assert.ok(r.objectives.some(x=>x.difficulty==='Extreme'));
+  assert.ok(r.xp.capped>0&&r.xp.weekly.every(x=>x.earned<=1400));
+  assert.equal(r.xp.history.filter(x=>x.type==='monthly').length,r.medals.length);
+});
