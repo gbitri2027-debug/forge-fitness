@@ -24,8 +24,47 @@ test('repeated navigation cancels pending animations exactly once',()=>{
 });
 test('presentation files ship in versioned shell and load after definitions',()=>{
  const shell=fs.readFileSync('sw.js','utf8'),index=fs.readFileSync('index.html','utf8');
- for(const file of ['visual.js','motion.js']){
+ for(const file of ['visual.js','motion.js','motion-results.js','motion.css']){
   assert.ok(shell.includes("'"+file+"'"));
-  assert.ok(index.indexOf(file)>index.indexOf('rewards-db.js'));
+  assert.ok(file.endsWith('.css')?index.includes(file):index.indexOf(file)>index.indexOf('rewards-db.js'));
  }
+});
+const F=require('./motion-results.js'),Q=require('./rewards-quests.js'),{activate,project,state,session,date}=require('./development/rewards-fixtures.cjs');
+function sample(){
+ const s=activate(state()),b=project(s,0),w=session(s,0,['db-bench']),a=project(s,0);
+ return {s,b,w,a,events:Q.changes(b,a,Date.parse(date(0)+'T13:00Z'))};
+}
+test('queue filters migration and historical dates and preserves data on interruption',()=>{
+ const {s,b,w,a,events}=sample(),q=F.queue(),before=JSON.stringify(s);
+ q.add(events,null,a);q.add(events.map(x=>({...x,presentation:'historical'})),b,a);
+ assert.equal(q.size,0);
+ q.add(events,b,a,w);q.add(events,b,a,w);
+ assert.equal(q.size,1);q.clear();q.add(events,b,a,w);assert.equal(q.size,0);
+ assert.equal(JSON.stringify(s),before);
+ assert.deepEqual(project(s,0).xp,a.xp);assert.deepEqual(project(s,0).athlete,a.athlete);
+});
+test('one activity groups rewards and displays only earned credit with escaped input',()=>{
+ const {b,w,a,events}=sample(),q=F.queue();w.name='<img onerror=alert()>';
+ q.add(events,b,a,w);const s=q.take();
+ assert.equal(s.competitive,s.base+s.bonus+s.extra);
+ assert.ok(s.items.length>=3);assert.equal(s.base,100);
+ assert.doesNotMatch(F.results(s),/<img/);assert.equal(q.size,0);
+ q.add(events,b,a);assert.equal(q.size,0);
+});
+test('reject unearned high rank and hybrid events and order legitimate milestones',()=>{
+ const {b,a}=sample();
+ const e=(type,to,tier)=>({type,data:{to,tier,k:'HYB'},date:a.ctx.today,presentation:'queued'});
+ const priority=[e('hybrid-up',5),e('rank-up',9),e('rank-up',3),e('achievement',0,4),e('attribute-up',5),e('achievement',0,3),e('medal'),e('daily')];
+ for(const ev of priority.slice(0,3))assert.equal(F.eligible(ev,b,a),false);
+ assert.deepEqual(priority.slice().reverse().sort((x,y)=>F.weight(y)-F.weight(x)),priority);
+});
+test('all cinematic templates resolve real milestones from simulated training',()=>{
+ const {build}=require('./development/athlete-sim.cjs');
+ const a=project(activate(build('Balanced',208)),1456),events=[...Q.events(a).values()];
+ const kinds=new Set();
+ for(const ev of events.filter(x=>F.weight(x)>=50)){
+  const s={after:a,points:[],rows:[],lead:ev,items:[ev]},o=F.info(ev,s);
+  kinds.add(o.kind);assert.doesNotMatch(F.reveal(s),/NaN|undefined|<script/);
+ }
+ for(const kind of ['perfect','hybrid','attribute-up','ascendant','rank-up','tier-3','tier-4','medal'])assert.ok(kinds.has(kind),kind);
 });

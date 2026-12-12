@@ -22,7 +22,19 @@ function freezeBrief(s,previous){
     s.progressionFacts.push(Ascension.fact(uid(),'brief',Date.now(),{period,baseline:RewardCalendar.baseline(ctx,period)}));
   }
 }
-function trackRewards(before,write){
+function savedActivity(completion){
+  if(!completion)return null;
+  const {id,cardio}=completion;
+  if(cardio){
+    const c=state.cardioSessions.find(x=>x.id===id);
+    return c&&{id,cardio,name:c.type,stats:durationFmt(c.durationSec)+(c.distanceKm?' · '+f(c.distanceKm,2)+' km':'')};
+  }
+  const done=completion.exercises.filter(x=>x.sets.some(s=>s.complete&&!s.skipped));
+  const kg=volume(completion);
+  return {id,name:completion.name,stats:[durationFmt(completion.durationSec),countLabel(done.length,'exercise'),countLabel(validSets(completion),'set'),kg?f(kg,0)+' kg volume':''].filter(Boolean).join(' · '),
+    records:derivePRs().filter(x=>x.workoutId===id).map(x=>exercise(x.exerciseId).name+' · '+prLabel(x.metric,x.value))};
+}
+function trackRewards(before,write,completion){
   if(!before||!persistent||!db)return;
   const at=Date.now(),owner=state;
   // Do not block IndexedDB commits or fire events after failed transactions.
@@ -33,11 +45,7 @@ function trackRewards(before,write){
     const removed=before.unlocked.filter(x=>!after.items.find(y=>y.id===x.id)?.unlocked).length+
       before.medals.filter(m=>!after.medals.some(n=>n.id===m.id)).length;
     if(removed)toast('Source correction · '+removed+' collection entries recalculated. Review Rewards.');
-    if(queue.length){
-      window.FORGE_REWARDS?.onBatch?.(queue);
-      const discovery=queue.find(x=>x.type==='secret');
-      if(discovery)toast('Secret discovered · '+discovery.data.name);
-    }
+    if(queue.length||completion)window.FORGE_REWARDS?.onBatch?.(queue,before,after,savedActivity(completion));
   }).catch(err=>console.warn('Reward presentation skipped',err));
 }
 const rewardButton=(actionName,id,title,css='btn small')=>action(actionName,title,css,'data-id="'+e(id)+'"');

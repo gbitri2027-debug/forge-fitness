@@ -14,7 +14,7 @@ function harness(){
     FormData:class{constructor(form){this.entries=()=>Object.entries(form.data)}},confirm:()=>true
   });
   const run=script=>vm.runInContext(script,context);
-  for(const name of ['progression.js','athlete-db.js','athlete.js','athlete-ui.js','rewards-db.js','rewards.js','rewards-calendar.js','rewards-quests.js','visual.js','motion.js','rewards-ui.js','progression-ui.js','nutrition-core.js','nutrition-ui.js','app.js'])
+  for(const name of ['progression.js','athlete-db.js','athlete.js','athlete-ui.js','rewards-db.js','rewards.js','rewards-calendar.js','rewards-quests.js','visual.js','motion.js','motion-results.js','rewards-ui.js','progression-ui.js','nutrition-core.js','nutrition-ui.js','app.js'])
     run(source(name).replace('window.FORGE_HOST.ready=init();',''));
   const transactions=[];
   context.mockDB={transaction(){
@@ -551,4 +551,21 @@ test('pre-week substitution is single-use, new settings do not mutate a closed p
   const briefs=host.getState().progressionFacts.filter(x=>x.type==='brief');
   assert.equal(briefs.length,1);
   assert.equal(briefs[0].period,run('rewardProjection().ctx.start'));
+});
+test('workout receipt is delivered after commit and shows actual matching totals',async()=>{
+ const {run,context,transactions,host}=harness(),receipts=[];
+ context.window.FORGE_REWARDS={onBatch:(...args)=>receipts.push(args)};
+ run(`initializeProgression(state);quickStart();
+ state.activeWorkout.exercises.push(sessionToActive(newSessionExercise('db-bench')));
+ state.activeWorkout.exercises[0].sets.forEach(x=>Object.assign(x,{weight:15,reps:8,complete:true}));
+ finishWorkout()`);
+ assert.equal(receipts.length,0);
+ transactions.forEach(tx=>tx.oncomplete());await host.durable();
+ assert.equal(receipts.length,1);
+ const [events,before,after,activity]=receipts[0];
+ const F=require('./motion-results.js'),q=F.queue();q.add(events,before,after,activity);
+ const item=q.take();
+ assert.equal(item.base,100);assert.equal(item.competitive,after.xp.balance-before.xp.balance);
+ assert.equal(item.points[0].earned,after.athlete.lifetime.STR);
+ assert.match(F.results(item),/Freestyle Workout/);assert.match(activity.stats,/sets/);
 });

@@ -1,4 +1,4 @@
-# Resume ASCENSION · D2
+# Resume ASCENSION · D3
 Use forge-v1.7. Read PROGRESS.md, DECISIONS.md and TEST_RESULTS.md. Production is v1.6.0. No merge, deployment or Stage E.
-Connect profile, radar, collection and device motion preferences. 109 Node tests passed and both older preview generators ran successfully. Browser, device and cloud validation remain open.
-Next · Build durable workout results, priority grouping and cinematics. Reproduce with node --test *test.* on Node 24, using synthetic data only.
+Present committed workout results and grouped cinematic rewards. 114 Node tests passed including delayed transactions, receipt arithmetic, duplicate and migration rejection and simulated promotion templates. Browser, device and cloud validation remain open.
+Next · Build the synthetic gallery and validate interaction, accessibility and performance. Reproduce with node --test *test.* on Node 24, using synthetic data only.

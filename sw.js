@@ -7,8 +7,8 @@ const shell=[
   './','./index.html','./manifest.webmanifest','./assets/icon.svg',
   './assets/icon-192.png','./assets/icon-512.png','./sync-core.mjs',
   './nutrition-scanners.mjs','./nutrition-recognition.mjs',
-  ...['styles.css','forge-ui.css','firebase-config.js','nutrition-core.js',
-      'nutrition-ui.js','progression.js','athlete-db.js','athlete.js','athlete-ui.js','rewards-db.js','rewards.js','rewards-calendar.js','rewards-quests.js','visual.js','motion.js','rewards-ui.js','progression-ui.js','app.js','sync-client.mjs','forge-ui.js'].map(file=>'./'+file+'?v='+VERSION)
+  ...['styles.css','forge-ui.css','motion.css','firebase-config.js','nutrition-core.js',
+      'nutrition-ui.js','progression.js','athlete-db.js','athlete.js','athlete-ui.js','rewards-db.js','rewards.js','rewards-calendar.js','rewards-quests.js','visual.js','motion.js','motion-results.js','rewards-ui.js','progression-ui.js','app.js','sync-client.mjs','forge-ui.js'].map(file=>'./'+file+'?v='+VERSION)
 ].map(path=>new URL(path,scope).href);
 
 self.addEventListener('install',event=>{

@@ -5,7 +5,7 @@ const source=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
 const env=vm.createContext({window:{},document:{addEventListener(){},querySelector(){return {addEventListener(){}}}},
   location:{protocol:'file:'},navigator:{},structuredClone,crypto:require('node:crypto').webcrypto,
   sample:build('Balanced',52)});
-for(const f of ['progression.js','athlete-db.js','athlete.js','athlete-ui.js','rewards-db.js','rewards.js','rewards-calendar.js','rewards-quests.js','visual.js','motion.js','rewards-ui.js','progression-ui.js','nutrition-core.js','nutrition-ui.js','app.js'])
+for(const f of ['progression.js','athlete-db.js','athlete.js','athlete-ui.js','rewards-db.js','rewards.js','rewards-calendar.js','rewards-quests.js','visual.js','motion.js','motion-results.js','rewards-ui.js','progression-ui.js','nutrition-core.js','nutrition-ui.js','app.js'])
   vm.runInContext(source(f).replace('window.FORGE_HOST.ready=init();',''),env);
 const html=vm.runInContext(`
   Object.assign(state,sample);

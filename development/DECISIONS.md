@@ -55,3 +55,6 @@ Use a shared 100 unit grid and fixed safe geometry. The registry tracks 151 rank
 
 ## D2
 Keep system reduction authoritative. Use device-local display controls and user-activated synthesis. Interpolate only previously observed radar values.
+
+## D3
+One optional reveal per saved session. Native dialog provides dismissal. Transient delivery keeps all scoring in the existing ledgers. Visibility changes end effects.

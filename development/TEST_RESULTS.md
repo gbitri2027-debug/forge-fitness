@@ -40,3 +40,5 @@ C5 · 101 tests passed with zero skips in Europe/Rome, America/Los_Angeles and A
 D1 · 105 Node tests passed. Rendered the full SVG sheet with Sharp and refined small secondary marks and edge clearance. Browser, device and cloud validation remain open.
 
 D2 · 109 Node tests passed and both older preview generators ran successfully. Browser, device and cloud validation remain open.
+
+D3 · 114 Node tests passed including delayed transactions, receipt arithmetic, duplicate and migration rejection and simulated promotion templates. Browser, device and cloud validation remain open.
