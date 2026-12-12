@@ -48,7 +48,7 @@ function validFact(f){
       f.days.every(d=>Number.isInteger(d)&&d>=0&&d<=6)&&new Set(f.days).size===f.days.length;
     case 'pause':return valid(f.end)&&f.end>=f.date&&config.reasons.includes(f.reason);
     case 'end':return keyOK(f.target);
-    case 'rest':return true;
+    case 'athlete':case 'rest':return true;
     default:return false;
   }
 }
@@ -67,22 +67,23 @@ function fact(id,type,at,fields={}){
   if(!validFact(f))throw Error('Invalid progression entry. Check the date.');
   return f;
 }
-function sources(s,lookup,today){
-  const buckets=new Map(),best=new Map(),seen=new Set();
-  function add(date,type,id,slot=type){
-    if(!valid(date)||date>today)return;
-    if(!buckets.has(date))buckets.set(date,new Map());
-    const b=buckets.get(date);
-    if(!b.has(slot))b.set(slot,{type,id});
-  }
   // A recovered conflict copy is not independent proof of a second session.
   function unique(rows){
+    const seen=new Set();
     return [...rows].filter(x=>x.id).sort((a,b)=>Number(!!a.syncRecoveredFrom)-Number(!!b.syncRecoveredFrom)||cmp(a.id,b.id))
       .filter(x=>{
         const key=x.syncRecoveredFrom||x.id;
         if(seen.has(key))return false;
         seen.add(key);return true;
       });
+  }
+function sources(s,lookup,today){
+  const buckets=new Map(),best=new Map();
+  function add(date,type,id,slot=type){
+    if(!valid(date)||date>today)return;
+    if(!buckets.has(date))buckets.set(date,new Map());
+    const b=buckets.get(date);
+    if(!b.has(slot))b.set(slot,{type,id});
   }
   const workouts=unique(s.workouts).filter(w=>w.finishedAt&&valid(dateOf(w.finishedAt))&&dateOf(w.finishedAt)<=today)
     .sort((a,b)=>instant(a.finishedAt)-instant(b.finishedAt)||cmp(a.id,b.id));
@@ -122,7 +123,7 @@ function sources(s,lookup,today){
     ['foodLogs','nutrition',x=>Number.isFinite(x.amount)&&x.amount>0&&!!x.foodId&&!!x.meal],
     ['sleepRecords','sleep',x=>x.durationHours>0&&x.durationHours<=24&&x.quality>=1&&x.quality<=5]
   ]){
-    seen.clear();
+
     for(const x of unique(s[key]))if(ok(x))add(x.date,type,x.id);
   }
   return buckets;
@@ -143,7 +144,7 @@ function replay(s,lookup,today,projection=0){
   const buckets=sources(s,lookup,today);
   let balance=0,lifetime=0,peak=0,weeks=0,idle=0,earned=0,low=0,protectedNow=false;
   let days=start?.days||[],due=0,done=0,frozen=false,ratio=null,bonus=0,base=0,capped=0;
-  const history=[],changes=[],weekly=[],window=[],migration={count:0,xp:0,competitive:0};
+  const protectedDates=[],history=[],changes=[],weekly=[],window=[],migration={count:0,xp:0,competitive:0};
   function post(date,slot,type,id,raw,extra=0){
     const before=balance,amount=raw+extra;
     const delta=amount<0?Math.max(-balance,amount):Math.min(amount,config.weekly-earned,levels[100]+config.buffer-balance);
@@ -177,7 +178,7 @@ function replay(s,lookup,today,projection=0){
     }
     if(!live)continue;
     if(trained)idle=0;
-    if(protectedNow)frozen=true;
+    if(protectedNow){frozen=true;protectedDates.push(date)}
     if(!closed)break;
     const rest=eligible&&done>0&&!protectedNow&&!trained&&!days.includes(wd)&&rests.has(n);
     if(rest)post(date,'rest','recovery',rests.get(n),config.rewards.recovery);
@@ -209,7 +210,7 @@ function replay(s,lookup,today,projection=0){
     if(wd===6){
       if(projection&&done&&!frozen)post(date,'projection','Stage C estimate','simulation only',projection);
       const adherence=due?Math.min(100,100*done/due):null;
-      weekly.push({date,earned,weeks,adherence,frozen,balance});
+      weekly.push({date,earned,weeks,adherence,frozen,balance,rolling:ratio,due,done:Math.min(done,due)});
       if(!frozen&&due)weeks=Math.max(0,weeks+band(config.adherence,adherence));
     }
   }
@@ -220,7 +221,7 @@ function replay(s,lookup,today,projection=0){
   const status=protectedNow?'Protection active':couldDrop?'Demotion pending':
     (ratio!==null&&ratio<target)||idle>=14?'At risk':'Secure';
   return {balance,lifetime,peak,rank:rank(balance),level:level(balance),weeks,boost:boost(weeks),next,
-    status,target,ratio,idle,low,history,changes,weekly,base,bonus,capped,migration,earned,days,
+    protectedDates,status,target,ratio,idle,low,history,changes,weekly,base,bonus,capped,migration,earned,days,
     pauses:pauses.filter(p=>p.last>=until&&!ends.has(p.id)),origin:day(origin),
     canRest:done>0&&until>=firstMonday&&days.length>0&&!days.includes(weekday(until))&&!protectedNow&&!rests.has(until)&&
       ![...(buckets.get(today)||[]).keys()].some(k=>!['nutrition','sleep'].includes(k))};
@@ -232,7 +233,7 @@ function emitChanges(before,after,receive){
   for(const event of after.changes)if(!known.has(event.key+'/'+event.to))
     receive({...event,kind:event.to>event.from?'promotion':'demotion'});
 }
-const api={emitChanges,config,levels,level,rank,boost,dateOf,day,number,validFact,fact,schedule,replay};
+const api={instant,cmp,weekday,valid,unique,emitChanges,config,levels,level,rank,boost,dateOf,day,number,validFact,fact,schedule,replay};
 if(typeof module!=='undefined')module.exports=api;
 else root.Ascension=api;
 })(globalThis);

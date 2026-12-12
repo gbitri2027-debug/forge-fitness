@@ -12,3 +12,5 @@ Run from the root with Node 24.24.0. No dependency installation.
 - Not verified in real Safari, installed iPhone PWA, desktop browser, authenticated Firestore or live rules simulator. Before release, use the isolated release procedure with synthetic fixtures and a test-only owner. Check mobile overflow, break controls, cached reload, restoring old JSON, cross-device convergence and permission rejection. Do not point a development build at production. No deployments.
 
 B1 · 53 Node tests passed including all 51 prior checks. No browser or cloud verification.
+
+B2 · 67 Node tests passed and Stage A simulation output matched byte for byte. AP views and persistence integration pending.

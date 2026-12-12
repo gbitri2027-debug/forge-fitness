@@ -22,3 +22,6 @@ The final simulator uses 157 complete weeks. Four lifting days with daily food a
 
 ## B1
 Extend the original array without changing any existing IDs or image keys. The five physical weights are game percentages, independent of DIS. The supplied examples are preserved. Ordinary strength has no power allocation. Per-hand pair loads double, one-hand and total loads do not. New drills fill missing movement categories.
+
+## B2
+Reuse Stage A calendar, protected dates, closed-week results and conflict deduplication. No XP values changed. See ATHLETE.md for formulas and balancing. Apex Hybrid week 150 and Perfect Hybrid week 202 for the varied profile.
