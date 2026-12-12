@@ -31,3 +31,6 @@ New installs stamp start.apVersion=1. Existing starts gain an athlete activation
 
 ## B4
 Profile uses the same AP replay as the exercise and completion views. Session credit is attributed to the saved record and may be limited by earlier work. Durable new local completions can notify window.FORGE_ATHLETE.onRankChange. Boot, edits, restore and sync do not emit celebrations. Run node development/athlete-preview.cjs to stdout for an isolated week-52 HTML snapshot.
+
+## B5
+Legacy unmarked paired weights count once. Preserve the chosen track when editing historical custom work. Require minimum recorded work for maintenance. See ATHLETE.md and ATHLETE_BALANCE.md. Stage A remains the only source of XP.

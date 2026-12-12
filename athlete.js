@@ -34,7 +34,7 @@ function split(total,vector){
   return out;
 }
 function movement(p,sets,bw){
-  let raw=0,mark=0,n=0,shift=0;
+  let raw=0,mark=0,n=0,shift=0,volume=0;
   for(const s of sets){
     if(n===D.weights.length)break;
     if(s.complete!==true||s.skipped||s.warmUp||s.warmup||s.type==='warmup')continue;
@@ -43,6 +43,7 @@ function movement(p,sets,bw){
     const reps=Math.min(quantity,20);
     const load=p.track==='weight'?s.weight*(p.convention==='pair'?2:1):0;
     if(p.track==='weight'&&(!positive(s.weight)||!positive(load)))continue;
+    volume+=quantity;
     const assistance=p.track==='assisted'&&positive(s.assisted)?s.assisted:0;
     const added=p.track==='bodyweight'&&positive(s.weight)?s.weight:0;
     const relative=positive(bw)?clamp((added-assistance)/bw,-.8,.5):clamp((added-assistance)/100,-.6,.3);
@@ -69,14 +70,16 @@ function movement(p,sets,bw){
   if(n&&shift&&vector[0]&&vector[1]){
     const move=clamp(Math.round(shift/n),-vector[0],vector[1]);vector[0]+=move;vector[1]-=move;
   }
-  return {raw:Math.min(raw,rules.exercise),mark,vector,n};
+  // A token rep or a one-second tap must not buy maintenance.
+  if(volume<(p.track==='time'?10:3))return {raw:0,mark:0,vector,n:0};
+  return {raw:Math.min(raw,rules.exercise),mark,vector,n,meaningful:volume>=(p.track==='time'?30:6)};
 }
 function cardio(c){
   const p=D.cardio(c.type);
   if(!positive(c.durationSec)||c.durationSec<300)return null;
   const minutes=c.durationSec/60,speed=positive(c.distanceKm)&&p.speed?c.distanceKm*60/minutes:0;
   const pace=speed?Math.min(1,speed/p.speed):0;
-  return {p,vector:p.vector,raw:Math.min(120,115*Math.sqrt(Math.min(minutes,45)/35)*p.factor*(.93+.07*pace)),mark:Math.min(90,minutes)*(1+.1*pace)};
+  return {p,meaningful:c.durationSec>=600,vector:p.vector,raw:Math.min(120,115*Math.sqrt(Math.min(minutes,45)/35)*p.factor*(.93+.07*pace)),mark:Math.min(90,minutes)*(1+.1*pace)};
 }
 function collect(s,lookup,today){
   const days=new Map();
@@ -98,6 +101,8 @@ function collect(s,lookup,today){
       if(!ex&&!snapshot)continue;
       const p=D.describe(ex||{id:x.exerciseId,name:x.exerciseId},snapshot);
       if(!p)continue;
+      // v1.6 had no unit marker. Never double an ambiguous historical entry.
+      if(!snapshot&&p.convention==='pair'&&x.apUnit!=='pair')p.convention='total';
       if(!groups.has(p.id))groups.set(p.id,{p,sets:[]});
       groups.get(p.id).sets.push(...x.sets);
     }
@@ -131,7 +136,7 @@ function replay(s,lookup,today,xp=A.replay(s,lookup,today)){
   const days=collect(s,lookup,today),protectedDays=new Set(xp.protectedDates),rest=new Set(xp.history.filter(h=>h.type==='recovery').map(h=>h.date));
   const weeks=new Map(xp.weekly.map(w=>[w.date,w])),best=new Map(),history=[],events=[],archetypes=[];
   const active=empty(),lifetime=empty(),peak=empty(),scores=empty(),idle=empty(),migration=empty(),recent=empty();
-  let first=A.number(start),weekly=empty(),carry=empty(),hybridPeak=0,trainingDays=0,runs=0,runningAP=0;
+  let first=A.number(start),weekly=empty(),maintenanceWeek=empty(),carry=empty(),hybridPeak=0,trainingDays=0,runs=0,runningAP=0;
   let archetype='Developing',candidate='',streak=0,misses=0,discipline='No schedule';
   for(const date of days.keys())first=Math.min(first,A.number(date));
   const end=A.number(today);
@@ -164,8 +169,8 @@ function replay(s,lookup,today,xp=A.replay(s,lookup,today)){
   }
   for(let n=first;n<=end;n++){
     const date=A.day(n),wd=A.weekday(n),closed=n<end,live=date>=start;
-    if(!wd){weekly=empty();carry=empty()}
-    const rows=days.get(date)||[],bySession=new Map(),byMove=new Map(),daily=empty(),marks=new Map();
+    if(!wd){weekly=empty();maintenanceWeek=empty();carry=empty()}
+    const rows=days.get(date)||[],bySession=new Map(),byMove=new Map(),daily=empty(),maintenance=empty(),marks=new Map();
     let used=0,ran=false;
     for(const row of rows.sort((a,b)=>a.at-b.at||A.cmp(a.id,b.id))){
       const {id,p,mark,vector}=row,session=(p.model==='cardio'?'c:':'w:')+id;
@@ -179,6 +184,7 @@ function replay(s,lookup,today,xp=A.replay(s,lookup,today)){
       keys.forEach((k,i)=>{
         const value=Math.min(splitAP[i],rules.perStat-daily[k],rules.week-weekly[k]);
         daily[k]+=value;weekly[k]+=value;amounts[k]=value;
+        if(row.meaningful){maintenance[k]+=value;maintenanceWeek[k]+=value}
       });
       used+=points;bySession.set(session,(bySession.get(session)||0)+points);byMove.set(p.id,(byMove.get(p.id)||0)+points);
       if(!Object.values(amounts).some(Boolean))continue;
@@ -186,12 +192,12 @@ function replay(s,lookup,today,xp=A.replay(s,lookup,today)){
       if(p.id==='cardio-Running'&&p.model==='cardio'){runningAP+=earned.END;ran=true}
     }
     for(const [sig,v] of marks)best.set(sig,Math.max(best.get(sig)||0,v));
-    if(Object.values(daily).some(v=>v>=rules.maintenance))trainingDays++;
+    if(Object.values(maintenance).some(v=>v>=rules.maintenance))trainingDays++;
     if(ran)runs++;
     if(!live)continue;
     const paused=protectedDays.has(date)||rest.has(date);
     for(const k of keys){
-      if(daily[k]>=rules.maintenance||(daily[k]>0&&weekly[k]>=rules.weeklyMaintenance)){idle[k]=0;continue}
+      if(maintenance[k]>=rules.maintenance||(maintenance[k]>0&&maintenanceWeek[k]>=rules.weeklyMaintenance)){idle[k]=0;continue}
       if(!closed||paused||!active[k])continue;
       idle[k]++;
       const rate=band(rules.decay,idle[k]);

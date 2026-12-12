@@ -99,7 +99,7 @@ const exerciseHistory=(id)=>state.workouts.filter(w=>w.exercises.some(x=>x.exerc
 const foodMacros=(entry)=>{const item=entry.snapshot||food(entry.foodId),amount=num(entry.amount),u=entry.unit||item.unit;let basis=u==='serving'?amount*num(item.serving,100):amount;return {kcal:round(item.kcal*basis/100),protein:round(item.protein*basis/100),carbs:round(item.carbs*basis/100),fat:round(item.fat*basis/100)}};
 const foodDaily=(date=day())=>{const entries=state.foodLogs.filter(x=>x.date===date);return {entries,kcal:sum(entries,x=>foodMacros(x).kcal),protein:sum(entries,x=>foodMacros(x).protein),carbs:sum(entries,x=>foodMacros(x).carbs),fat:sum(entries,x=>foodMacros(x).fat)}};
 function newSessionExercise(exId,sets=3,reps=10,rest=90){return {uid:uid(),exerciseId:exId,sets:Math.max(1,num(sets,3)),reps:Math.max(1,num(reps,10)),rest:Math.max(0,num(rest,90))}}
-function sessionToActive(pr){let ex=exercise(pr.exerciseId);return {uid:uid(),exerciseId:pr.exerciseId,notes:'',restSec:pr.rest??state.settings.restSeconds,sets:Array.from({length:pr.sets||3},()=>({id:uid(),reps:ex.track==='time'?0:pr.reps||10,weight:0,assisted:0,durationSec:ex.track==='time'?30:0,rpe:'',rir:'',complete:false,skipped:false}))}}
+function sessionToActive(pr){let ex=exercise(pr.exerciseId);return {...(!ex.custom&&AthleteDB.defaultProfile(ex)?.convention==='pair'?{apUnit:'pair'}:{}),uid:uid(),exerciseId:pr.exerciseId,notes:'',restSec:pr.rest??state.settings.restSeconds,sets:Array.from({length:pr.sets||3},()=>({id:uid(),reps:ex.track==='time'?0:pr.reps||10,weight:0,assisted:0,durationSec:ex.track==='time'?30:0,rpe:'',rir:'',complete:false,skipped:false}))}}
 function defaultOptions(select,selected,withBlank=false){return (withBlank?'<option value="">All</option>':'')+select.map(x=>`<option value="${e(x)}" ${String(x)===String(selected)?'selected':''}>${e(x)}</option>`).join('')}
 async function openDB(){return new Promise((resolve,reject)=>{if(!('indexedDB'in window))return reject(new Error('IndexedDB unavailable'));const req=indexedDB.open('forge-fitness-db',1);req.onupgradeneeded=()=>req.result.createObjectStore('kv');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
 function idbGet(key){return new Promise((res,rej)=>{const tx=db.transaction('kv','readonly'),rq=tx.objectStore('kv').get(key);rq.onsuccess=()=>res(rq.result);rq.onerror=()=>rej(rq.error)})}
@@ -144,7 +144,7 @@ async function replaceLocal(next,images=null){
   if(root)root.inert=true;
   try{
     await writeEntries(entries);
-    state=next;
+    state=next;delete view.apReceipt;
     checkpoint=token;
     if(images)exerciseIllustrations=images;
   }finally{
@@ -466,13 +466,13 @@ function logFields(track){
 }
 const setLabels={durationSec:'Sec',weight:'Kg',assisted:'Assist kg',reps:'Reps',rpe:'RPE',rir:'RIR'};
 function exerciseLog(x,i){
-  const ex=exercise(x.exerciseId),prev=priorSets(x),fields=logFields(ex.track);
+  const ex=loggedExercise(x),prev=priorSets(x),fields=logFields(ex.track);
   const target=`data-ex="${e(x.uid)}"`;
   return `<section class="card exercise-log">
     <div class="row between"><span class="metric-label">${String(i+1).padStart(2,'0')} / ${e(ex.primary)} · ${e(ex.kind)}</span>
       ${action('exercise-details',exerciseIllustrations[ex.id]?'Illustration & details':'Details','btn small text-link',`data-id="${e(ex.id)}"`)}</div>
     <h2>${e(ex.name)}</h2>
-    ${ex.track==='weight'?'<div class="micro">'+e(apUnits[(x.apProfile||ex.ap||AthleteDB.defaultProfile(ex))?.convention]||'Total kg')+'</div>':''}
+    ${ex.track==='weight'?'<div class="micro">'+e(apUnits[loggedUnit(x,ex)]||'Total kg')+'</div>':''}
     <div class="log-grid log-labels ${fields.length===1?'one-value':''}" aria-hidden="true"><span>Set</span><span>Previous</span>${fields.map(key=>`<span>${setLabels[key]}</span>`).join('')}<span>Done</span></div>
     <div class="log-rows">${x.sets.map((set,index)=>setRow(x,set,index,prev[index])).join('')}</div>
     <div class="log-footer">${action('set-add','+ Set','btn small',target)}
@@ -484,7 +484,7 @@ function exerciseLog(x,i){
     <div class="micro log-note">${e(x.notes||'')}</div></section>`;
 }
 function setRow(x,set,index,prev){
-  const fields=logFields(exercise(x.exerciseId).track),n=index+1;
+  const fields=logFields(loggedExercise(x).track),n=index+1;
   const attrs=`data-ex="${e(x.uid)}" data-set="${e(set.id)}"`;
   const prior=prev?fields.map(k=>f(prev[k]||0,3)).join(' × ')+(fields[0]==='durationSec'?'s':''):'—';
   const input=key=>{
@@ -499,7 +499,7 @@ function setRow(x,set,index,prev){
       ${action('set-done',set.skipped?'–':set.complete?'✓':'○','complete-set',attrs+` aria-pressed="${set.complete}" aria-label="Complete set ${n}"`)}
     </div>
     <div class="set-tools hide"><label>RPE${input('rpe')}</label><label>RIR${input('rir')}</label>
-      ${exercise(x.exerciseId).track==='bodyweight'?'<label>Extra kg'+input('weight')+'</label>':''}
+      ${loggedExercise(x).track==='bodyweight'?'<label>Extra kg'+input('weight')+'</label>':''}
       ${action('ap-warmup',set.warmup?'Warm-up ✓':'Warm-up','btn small',attrs+' aria-pressed="'+!!set.warmup+'"')}
       ${action('set-skip',set.skipped?'Restore':'Skip','btn small',attrs)}${action('set-remove','Remove','btn small danger',attrs)}</div>
   </div>`;
@@ -533,7 +533,7 @@ function repeatSet(button){
   if(!s)return;
   const prev=priorSets(x)[x.sets.indexOf(s)];
   if(!prev)return;
-  const fields=logFields(exercise(x.exerciseId).track);
+  const fields=logFields(loggedExercise(x).track);
   const values=Object.fromEntries(fields.map(k=>[k,prev[k]??0]));
   if(!checkSet(x,{...s,...values}))return;
   Object.assign(s,values);
@@ -712,7 +712,7 @@ function checkSet(x,set){
     const message=storedFieldError(key,key==='restSec'?x.restSec:set[key]);
     if(message){toast(message,'error');return false;}
   }
-  const timed=exercise(x.exerciseId).track==='time';
+  const timed=loggedExercise(x).track==='time';
   if(num(timed?set.durationSec:set.reps)<=0){
     toast(timed?'Enter a positive duration.':'Enter at least one repetition.','error');return false;
   }

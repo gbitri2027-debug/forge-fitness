@@ -1,6 +1,6 @@
-# FORGE Fitness 1.7.0-dev.A · ASCENSION
+# FORGE Fitness 1.7.0-dev.B · ASCENSION
 
-Development only. Production remains 1.6.0. Open **My rank** on Today or **Progress → Rank**. See [Stage A decisions](development/DECISIONS.md), [balance](development/BALANCE.md) and [verification](development/TEST_RESULTS.md). Use synthetic records and disabled Firebase in an isolated test copy. Live synchronization requires a separately authorized owner-only rule update for progressionFacts before rollout.
+Development only. Production remains 1.6.0. Open **My rank** for XP or **Progress → Athlete** for the six training indicators. See [Stage B rules](development/ATHLETE.md) and [simulations](development/ATHLETE_BALANCE.md). See [Stage A decisions](development/DECISIONS.md), [balance](development/BALANCE.md) and [verification](development/TEST_RESULTS.md). Use synthetic records and disabled Firebase in an isolated test copy. Live synchronization requires a separately authorized owner-only rule update for progressionFacts before rollout.
 
 [Release checks and rollback](RELEASE-1.6.0.md) · [Release notes](CHANGELOG.md)
 
@@ -57,7 +57,8 @@ node --check app.js
 node --check sync-client.mjs
 node --check sync-core.mjs
 node smoke-test.cjs
-node --test sync-core.test.mjs reliability.test.cjs pwa.test.cjs
+node --test *test.*
+node development/athlete-sim.cjs
 ```
 
 ## Important limits / verification

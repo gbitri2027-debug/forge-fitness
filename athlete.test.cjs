@@ -177,3 +177,28 @@ test('offline merges and duplicate deliveries preserve canonical AP, peaks and d
   assert.deepEqual(read(left,95),read(right,95));
   assert.ok(read(left,95).history.some(x=>x.model==='decay'));
 });
+test('legacy paired weight is not doubled without explicit evidence',()=>{
+  const s=state(),w=session(s,0,['db-bench'],3,20);
+  const paired=read(s,0);delete w.exercises[0].apUnit;
+  const legacy=read(s,0);
+  assert.ok(paired.active.STR>legacy.active.STR);
+  w.exercises[0].sets.forEach(x=>x.weight=40);
+  assert.deepEqual(read(s,0).active,paired.active);
+});
+test('token work cannot block maintenance, recovery and signed dates are deterministic',()=>{
+  const s=state();session(s,-1,['pushup']);
+  for(let i=0;i<30;i++)session(s,i,['pushup'],1,0,1);
+  assert.equal(read(s,28).idle.STR,28);
+  assert.equal(read(s,28).history.filter(x=>x.delta.STR<0).length,2);
+  assert.equal(read(s,28).lifetime.STR,read(s,0).lifetime.STR);
+  const q=state();session(q,0,['ladder']).finishedAt='2026-03-29T22:15:00Z';
+  const after=B.replay(q,lookup,'2026-03-30');
+  assert.equal(after.history.find(h=>h.exercise==='ladder').date,'2026-03-30');
+});
+test('confirmed rest pauses AP clocks without granting physical or extra discipline AP',()=>{
+  const s=state();session(s,0,['db-bench','hip-flexor']);
+  const before=read(s,7);
+  s.progressionFacts.push(entry('rest',6));
+  const after=read(s,7);
+  assert.deepEqual(after.active,before.active);assert.equal(after.idle.MOB,before.idle.MOB-1);
+});

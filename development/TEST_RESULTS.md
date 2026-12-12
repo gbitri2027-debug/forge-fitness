@@ -18,3 +18,11 @@ B2 · 67 Node tests passed and Stage A simulation output matched byte for byte. 
 B3 · 71 Node tests passed, including upgrade, aborted writes, metadata edits and two-device convergence. Both simulation reports reproduced exactly. Browser and live Firebase unverified.
 
 B4 · 74 Node tests passed. Static synthetic preview generated and 12 internal links verified. Visual browser, real iPhone and live authenticated sync gates remain.
+
+## Stage B final verification
+- Node 24, node --test *test.* · 78 passed, zero skipped or failed in each of Europe/Rome, America/Los_Angeles and Asia/Tokyo. Includes smoke as a single suite entry. Node syntax checks and git diff --check clean.
+- Both simulation scripts reproduced their checked-in Markdown exactly under all three timezones. Stage A baseline unchanged. Stage B covers 13 profiles for 157 weeks and a 312-week Balanced replay. No production data.
+- Synthetic Node replay of a 157-week Balanced ledger (3,297 transactions) took about 25–40 ms per run here, including XP. This does not predict mobile performance.
+- HTML preview uses a synthetic 52-week fixture and the real view functions. Verified 12 internal links against seven section targets. Static snapshot only. No successful live browser, real iPhone PWA, authenticated Firestore or live rules checks. Before any release, run the isolated Stage A device and cloud gates plus paired-unit entry, custom edit, offline replay, recovery and responsive profile navigation.
+
+B5 · 78 Node tests passed in all three zones. Both simulations matched expected output. Profile snapshot verified structurally. Browser rendering, live cloud access and physical-device verification remain open for Stage E.

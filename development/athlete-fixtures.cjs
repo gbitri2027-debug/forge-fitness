@@ -8,7 +8,7 @@ function state(n=3){
   s.progressionFacts[0].apVersion=1;s.bodyRecords=[];return s;
 }
 function exercise(id,count=3,load=15,reps=8){
-  return {exerciseId:id,sets:Array.from({length:count},(_,i)=>({id:id+i,complete:true,skipped:false,
+  return {exerciseId:id,...(D.defaultProfile(lookup(id))?.convention==='pair'?{apUnit:'pair'}:{}),sets:Array.from({length:count},(_,i)=>({id:id+i,complete:true,skipped:false,
     reps,durationSec:45,weight:lookup(id)?.track==='weight'?load:0}))};
 }
 function session(s,i,ids,n=3,load=15,reps=8){

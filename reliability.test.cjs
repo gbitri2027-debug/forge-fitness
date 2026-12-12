@@ -478,3 +478,16 @@ test('progression interface renders populated profiles with bounded transaction 
   assert.match(run('athletePage()'),/Older/);
   assert.match(run('view.apOffset=20;athletePage()'),/Newer/);
 });
+test('custom form saves a valid template and protects historical units on later edits',()=>{
+  const {run,host}=harness();
+  run(`initializeProgression(state);
+    const data={name:'Lateral drill',primary:'Quads',equipment:'Bodyweight',kind:'agility',track:'time',difficulty:'Beginner',
+      convention:'seconds',side:'alternating',apSTR:'0',apEND:'25',apPWR:'0',apMOB:'5',apAGI:'70'};
+    function submitExercise(){onSubmit({preventDefault(){},target:{closest:()=>({dataset:{form:'exercise-save'},data})}})}
+    submitExercise();`);
+  assert.deepEqual(host.getState().exercises[0].ap.vector,[0,25,0,5,70]);
+  run("data.apAGI='72';submitExercise()");
+  assert.equal(host.getState().exercises.length,1);
+  assert.equal(run("sessionToActive(newSessionExercise('db-bench')).apUnit"),'pair');
+  assert.equal(run("loggedUnit({exerciseId:'db-bench'},exercise('db-bench'))"),'total');
+});

@@ -39,6 +39,14 @@ function classifyCustom(x,d,previous){
     if(!x.legacyAP)delete x.legacyAP;
   }
 }
+function loggedExercise(x){
+  const ex=exercise(x.exerciseId),snapshot=x.apProfile||(state.activeWorkout?.editOriginalId&&ex.legacyAP);
+  return snapshot?{...ex,...snapshot,ap:snapshot}:ex;
+}
+function loggedUnit(x,ex){
+  const convention=(ex.ap||AthleteDB.defaultProfile(ex))?.convention;
+  return !ex.custom&&convention==='pair'&&!x.apUnit?'total':convention;
+}
 function freezeProfiles(w){
   for(const item of w.exercises){
     if(item.apProfile)continue;
@@ -55,6 +63,7 @@ function checkProfiles(s){
     if(x.legacyAP!==undefined&&!AthleteDB.validProfile(x.legacyAP))throw Error('Invalid historical scoring profile');
   }
   for(const w of [...s.workouts,s.activeWorkout].filter(Boolean))for(const x of w.exercises){
+    if(x.apUnit!==undefined&&(x.apUnit!=='pair'||!AthleteDB.table.has(x.exerciseId)))throw Error('Invalid dumbbell convention');
     if(x.apProfile!==undefined&&(!AthleteDB.validProfile(x.apProfile)||AthleteDB.table.has(x.exerciseId)))
       throw Error('Invalid workout scoring profile');
     if(x.sets.some(set=>set.warmup!==undefined&&typeof set.warmup!=='boolean'))throw Error('Invalid warmup flag');
@@ -149,13 +158,13 @@ function athletePage(){
     ${apEvents(r,'HYB')}</section>
     ${AthleteDB.stats.map(k=>apCard(r,k)).join('')}
     <section class="card"><h3>Development history</h3>
-    <p>Credit before ${r.start} · ${apList(r.migration)}. No earlier losses or estimated discipline.</p>
+    <p>Credit before ${r.start} · ${apList(r.migration)}. Unmarked historical dumbbell weights count once. No earlier losses or estimated discipline.</p>
     ${apEvents(r)}
     <details class="ap-fold"><summary>Archetype history</summary>${r.archetypes.map(x=>`<p>${x.date} · ${x.next}</p>`).join('')||'<p>Still developing.</p>'}</details></section>
     <section class="card"><h3>Scoring guide</h3>
     <details class="ap-fold"><summary>How AP works</summary>
     <p>AP is separate from XP. Score floors are 2.5 × score², rounded. Active AP stops at 25,000. Lifetime credit continues. Your XP multiplier does not affect AP.</p>
-    <p>Working sets count at 100%, 72%, 48%, 25% and 12%. Warm-ups do not count. A prior best can add 5%. Caps apply before tapering, up to 85 per exercise, 120 per cardio mode, 360 per session, 460 per day and 125 per physical attribute daily or 310 weekly.</p>
+    <p>Working sets count at 100%, 72%, 48%, 25% and 12%. Warm-ups do not count. An exercise needs 3 total reps or 10 seconds. Maintenance needs 6 reps, 30 seconds or 10 minutes of cardio. A prior best can add 5%. Caps apply before tapering, up to 85 per exercise, 120 per cardio mode, 360 per session, 460 per day and 125 per physical attribute daily or 310 weekly.</p>
     <p>At scores 40, 60, 80 and 95, credit slows to 90%, 70%, 43% and 20%. For Discipline, weekly adherence multiplies 245 plus up to 35 for rolling adherence and 30 for consistency over 26 weeks.</p>
     <p>After 14 days without meaningful work, weekly losses start on day 21 at 0.5%, rise to 1% after 30 days and 2% after 60. Only active AP declines. Corrections rebuild the timeline.</p></details>
     <details class="ap-fold"><summary>How titles are chosen</summary><p>After 24 training days, the same candidate must lead for three weekly reviews. Hybrid requires all six at 40+ within 25 points. Marathoner requires leading END at 40+, 20 runs on distinct days and 65% of END credit from running.</p>
@@ -182,7 +191,7 @@ function completionSummary(id,before){
 }
 function apReceipt(){
   const receipt=view.apReceipt;
-  if(!receipt)return '';
+  if(!receipt||![...state.workouts,...state.cardioSessions].some(x=>x.id===receipt.id))return '';
   const {credit,rows}=receipt;
   return `<section class="card ap-receipt" role="status"><div class="row between"><b>Session credit · ${apSigned(credit)} XP</b>${action('ap-dismiss','×','btn small')}</div>
     ${rows.map(h=>`<p>${e(h.name)} · ${apList(h.earned)}</p>`).join('')||'<p>No eligible AP, or a limit was reached.</p>'}
