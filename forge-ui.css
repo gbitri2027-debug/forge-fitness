@@ -438,3 +438,16 @@ body:has(.modal-overlay){overflow:hidden}
 .check-row input {accent-color:var(--accent);flex-shrink:0}
 .exercise-art {height:auto}
 @media (max-width:380px){.main{padding-inline:max(10px,env(safe-area-inset-left,0px)) max(10px,env(safe-area-inset-right,0px))}}
+
+/* Stage A reuses the established cards, meters and typography. */
+.xp-summary {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin-bottom:var(--gap)}
+.xp-summary .meter {grid-column:1/-1;margin:0}
+.xp-page {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);align-items:start}
+.xp-page .card {min-width:0;overflow-wrap:anywhere}
+.xp-page p {line-height:1.55;color:var(--muted);font-size:14px}
+.xp-stats {display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.xp-page summary {cursor:pointer;padding:14px 0;border-top:1px solid var(--border);font-size:14px;line-height:1.55}
+.xp-page summary b {white-space:nowrap;color:var(--accent)}
+.xp-page .btn {margin:4px 4px 4px 0}
+@media(max-width:850px){.xp-page{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:380px){.section-links{gap:10px;flex-wrap:wrap}.xp-summary{padding:12px}}

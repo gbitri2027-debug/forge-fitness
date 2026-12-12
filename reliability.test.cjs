@@ -14,7 +14,7 @@ function harness(){
     FormData:class{constructor(form){this.entries=()=>Object.entries(form.data)}},confirm:()=>true
   });
   const run=script=>vm.runInContext(script,context);
-  for(const name of ['progression.js','nutrition-core.js','nutrition-ui.js','app.js'])
+  for(const name of ['progression.js','progression-ui.js','nutrition-core.js','nutrition-ui.js','app.js'])
     run(source(name).replace('window.FORGE_HOST.ready=init();',''));
   const transactions=[];
   context.mockDB={transaction(){
@@ -371,4 +371,22 @@ test('schedule changes share a durable write with preferences',async()=>{
   assert.deepEqual(data.progressionFacts.at(-1).days,[0,1,2,3,4,5]);
   assert.equal(data.settings.selectedProgramId,data.programs[0].id);
   transactions[0].oncomplete();await host.durable();
+});
+test('rank UI renders history, saves protection and supports ending it after today',async()=>{
+  const {run,nodes,transactions,host}=harness();
+  run(`initializeProgression(state);
+    state.workouts.push({id:'demo',finishedAt:now(),exercises:[{exerciseId:'pushup',sets:[1,2].map(()=>({complete:true,reps:5}))}]});
+    navigate('ascension')`);
+  assert.match(nodes['#app'].innerHTML,/Source demo/);
+  assert.match(nodes['#app'].innerHTML,/100 XP/);
+  run("recoveryDialog()");
+  assert.match(run('modal.html'),/xp-protect/);
+  run(`onSubmit({preventDefault(){},target:{closest:()=>({dataset:{form:'xp-protect'},data:{reason:'Deload',end:'2199-01-01'}})}})`);
+  transactions[0].oncomplete();await host.durable();
+  assert.match(nodes['#app'].innerHTML,/Protection active/);
+  assert.match(nodes['#app'].innerHTML,/End after today/);
+  run("btnClick({target:{closest:()=>({dataset:{action:'xp-end',id:state.progressionFacts.at(-1).id}})}})");
+  transactions[1].oncomplete();await host.durable();
+  assert.doesNotMatch(nodes['#app'].innerHTML,/End after today/);
+  assert.equal(host.getState().progressionFacts.at(-1).type,'end');
 });

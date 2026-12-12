@@ -3,7 +3,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const nodes={'#app':{innerHTML:''},'#modal-root':{innerHTML:''},'#import-file':{addEventListener(){}}};
 const shim={console:{...console,warn(){}},setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,Date,Math,JSON,Number,String,Array,Promise,Set,Map,Intl,structuredClone,crypto:require('node:crypto').webcrypto,location:{protocol:'file:'},navigator:{},confirm:()=>true,prompt:()=>null,window:{scrollTo(){}},document:{querySelector:s=>nodes[s]||null,querySelectorAll:()=>[],addEventListener(){},body:{append(){}},createElement:()=>({click(){},remove(){},setAttribute(){}})},URL:{createObjectURL:()=>'',revokeObjectURL(){}},Blob};
 shim.globalThis=shim;vm.createContext(shim);
-for(const file of ['progression.js','nutrition-core.js','nutrition-ui.js']) vm.runInContext(fs.readFileSync(__dirname+'/'+file,'utf8'),shim);
+for(const file of ['progression.js','progression-ui.js','nutrition-core.js','nutrition-ui.js']) vm.runInContext(fs.readFileSync(__dirname+'/'+file,'utf8'),shim);
 vm.runInContext(fs.readFileSync(__dirname+'/app.js','utf8')+'\nglobalThis.test={pages,generateProgram,homeWeeklyProgram,addHomeRecoveryDays,upgradeSavedHomeWeekly,sessionToActive,validIllustration,cleanIllustrations,illustrationPanel,exercise,foodMacros,derivePRs,volume,validSets,periodReport,foodDaily,defaultState,validateBackup,saveSmartNutrition,btnClick,totalRange,recipeRange,labelValues,barcodeValid,productNutrition};globalThis.stateRef=()=>state;',shim);
 (async()=>{await Promise.resolve();await Promise.resolve();const t=shim.test,s=shim.stateRef();
  for(const [name,render]of Object.entries(t.pages)){const html=render();assert.equal(typeof html,'string',name);assert.ok(html.length>100,name)}
