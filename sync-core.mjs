@@ -59,10 +59,14 @@ export function applyRecords(state,changes) {
 export function validCloudRecord(rec) {
   return !!rec && typeof rec==='object' &&
     [...COLLECTIONS,...SINGLETONS].includes(rec.kind) &&
-    typeof rec.entityId==='string' &&
+    typeof rec.entityId==='string' && rec.entityId.trim().length>0 && rec.entityId.length<512 &&
+    !rec.entityId.includes('::') && !['__proto__','constructor','prototype'].includes(rec.entityId) &&
     Number.isSafeInteger(rec.rev) && rec.rev>0 &&
     typeof rec.deleted==='boolean' &&
-    (rec.deleted || rec.value !== undefined) &&
+    (rec.deleted || (['favorites','foodFavorites'].includes(rec.kind)
+      ? Array.isArray(rec.value)
+      : rec.value!==null && typeof rec.value==='object' && !Array.isArray(rec.value) &&
+        (!own(rec.value,'id') || rec.value.id===rec.entityId))) &&
     (rec.entityId==='singleton' ? SINGLETONS.includes(rec.kind) : COLLECTIONS.includes(rec.kind));
 }
 export function makeInitialMerge(localState,cloudRecords,newId) {

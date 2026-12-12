@@ -187,7 +187,7 @@ function evaluate(ctx,objectives=[]){
   for(const o of objectives)if(o.completed)enqueue(o.completed,{id:o.id,type:o.period,reward:o.reward});
   const xp=A.replay(ctx.s,ctx.lookup,ctx.today,{ledger,onRank:collection.onRank});
   const unlocked=collection.items.filter(x=>x.unlocked).sort((a,b)=>A.cmp(b.date,a.date)||A.cmp(a.id,b.id));
-  const medals=objectives.filter(x=>x.period==='monthly'&&x.completed).map(o=>({id:'medal/'+o.id,title:o.title,date:o.completed,month:o.start.slice(0,7),icon:'forge/medal/'+o.metric}));
+  const medals=objectives.filter(x=>x.period==='monthly'&&x.completed).map(o=>({id:'medal/'+o.id,title:o.title,date:o.completed,month:o.start.slice(0,7),difficulty:o.difficulty,icon:'forge/medal/'+o.title+'/'+C.difficulty.indexOf(o.difficulty)}));
   return {xp,athlete:ctx.athlete,items:collection.items,unlocked,medals,objectives,start:ctx.start};
 }
 function visible(item){

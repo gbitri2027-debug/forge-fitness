@@ -569,3 +569,62 @@ test('workout receipt is delivered after commit and shows actual matching totals
  assert.equal(item.points[0].earned,after.athlete.lifetime.STR);
  assert.match(F.results(item),/Freestyle Workout/);assert.match(activity.stats,/sets/);
 });
+
+test('E2 full v1.6 source round-trip, historical recognition and repeat restore',async t=>{
+ const {run,host,transactions}=harness();
+ run(`Date.now=()=>Date.parse('2026-12-10T12:00Z');
+ const legacy=defaultState();delete legacy.progressionFacts;
+ const p=homeWeeklyProgram();legacy.programs.push(p);legacy.settings.selectedProgramId=p.id;
+ legacy.exercises.push({id:'mine',name:'Custom row',kind:'strength',primary:'Back',equipment:'Dumbbells',track:'weight',custom:true,difficulty:'Beginner'});
+ legacy.favorites.push('mine');legacy.foodFavorites.push('rice');
+ legacy.goals.push({id:'g',name:'Train',metric:'workouts',target:5});
+ for(let i=0;i<2;i++){
+  const x=sessionToActive(newSessionExercise('db-bench'));
+  delete x.apUnit;x.sets.forEach(t=>Object.assign(t,{weight:10+i,reps:8,complete:true,rpe:7,rir:3}));
+  const d='2026-01-0'+(i+1);
+  legacy.workouts.push({id:'w'+i,name:'Test',startedAt:d+'T10:00Z',finishedAt:d+'T10:30Z',durationSec:1800,exercises:[x]});
+ }
+ legacy.bodyRecords.push({id:'b',date:'2026-01-02',weight:82});
+ legacy.sleepRecords.push({id:'s',date:'2026-01-02',durationHours:8,quality:4});
+ legacy.cardioSessions.push({id:'c',date:'2026-01-03',type:'Running',durationSec:1200,distanceKm:3,route:[]});
+ legacy.foodsCustom.push({id:'rice',name:'Rice',unit:'g',serving:100,kcal:130,protein:3,carbs:28,fat:0});
+ const line={foodId:'rice',amount:100,unit:'g'};
+ legacy.foodLogs.push({...line,id:'f',meal:'Lunch',date:'2026-01-02'});
+ legacy.savedMeals.push({id:'m',name:'Lunch',items:[line]});
+ const backup16=JSON.parse(JSON.stringify({app:'FORGE',schemaVersion:1,data:legacy,exerciseIllustrations:{mine:'data:image/jpeg;base64,YQ=='}}));
+ function totals(){const r=rewardProjection();return JSON.stringify([r.xp.balance,r.xp.lifetime,r.athlete.active,r.unlocked.map(x=>x.id),derivePRs().length])}`);
+ const restore=run('replaceLocal(validateBackup(backup16),cleanIllustrations(backup16.exerciseIllustrations))');
+ transactions.at(-1).oncomplete();await restore;
+ const copy=host.getState();delete copy.progressionFacts;
+ assert.deepEqual(copy,structuredClone(run('backup16.data')));
+ assert.equal(run('initializeProgression(state)'),false);
+ assert.equal(run('rewardProjection().objectives.some(o=>o.completed)'),false);
+ assert.equal(run('rewardProjection().athlete.active.DIS'),0);
+ assert.equal(run('rewardProjection().xp.history.some(h=>h.delta<0)'),false);
+ const first=run('totals()'),[active,lifetime,ap,ids,prs]=JSON.parse(first);
+ assert.equal(active,lifetime);assert.ok(active>0&&ap.STR>0&&ids.length>0&&prs>0);
+ t.diagnostic(JSON.stringify({active,lifetime,ap,achievements:ids.length,prs}));
+ run('const backup17=JSON.parse(JSON.stringify({app:"FORGE",schemaVersion:1,data:state,exerciseIllustrations}))');
+ for(let i=0;i<2;i++){
+  const restore=run('replaceLocal(validateBackup(backup17),cleanIllustrations(backup17.exerciseIllustrations))');
+  transactions.at(-1).oncomplete();await restore;
+  assert.equal(run('totals()'),first);assert.equal(run('exerciseIllustrations.mine'), 'data:image/jpeg;base64,YQ==');
+ }
+ const merged=core.makeInitialMerge(host.getState(),[...core.flatten(host.getState()).values()].map(row=>({...row,rev:1,deleted:false})),()=>assert.fail('duplicate'));
+ assert.equal(merged.uploads.length,0);assert.equal(merged.forks,0);
+});
+test('E2 invalid cloud payload cannot replace local history or advance a checkpoint',async()=>{
+ const {context,host,transactions}=harness();context.window.FORGE_SYNC=core;
+ const before=host.getState();
+ await assert.rejects(host.applyCloudChanges([{kind:'workouts',entityId:'x',value:{name:'Partial'}}]),/Invalid backup/);
+ await assert.rejects(host.replaceFromSync({...before,bodyRecords:[{id:'y',weight:NaN}]}),/Invalid backup/);
+ assert.equal(transactions.length,0);assert.deepEqual(host.getState(),before);assert.equal(host.checkpoint(),null);
+});
+test('E2 success notice waits for durable state and stays silent on failure',async()=>{
+ const {run,transactions}=harness();
+ run("let notes=[];toast=msg=>notes.push(msg);save();savedNotice('saved')");
+ assert.equal(run('notes.length'),0);
+ transactions[0].oncomplete();await new Promise(setImmediate);assert.equal(run('notes.join()'),'saved');
+ run("save();savedNotice('second')");transactions[1].abort();await new Promise(setImmediate);
+ assert.equal(run("notes.includes('second')"),false);
+});

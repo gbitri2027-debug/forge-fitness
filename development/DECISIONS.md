@@ -64,3 +64,6 @@ Prioritize today’s training on narrow layouts. Allow readers to pause automati
 
 ## E1
 Raise the substantial mobility circuit from 30 to 60 base XP to restore training as the largest contributor. Retain the single daily slot. The other 19 simulation profiles are unchanged.
+
+## E2
+Reject malformed cloud envelopes and validate complete merged data before replacement, excluding local drafts. Derive monthly artwork IDs from the registered title and tier. An export click confirms initiation only.

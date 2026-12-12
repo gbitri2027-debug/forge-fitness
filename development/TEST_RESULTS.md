@@ -46,3 +46,5 @@ D3 · 114 Node tests passed including delayed transactions, receipt arithmetic, 
 D4 · 116 tests passed without skips in Rome, Los Angeles and Tokyo. All A–C simulation reports reproduced in all three zones. Reviewed SVG sheets, checked 253 SVG instances and all 15 navigation anchors. CPU timings recorded in MOTION_SYSTEM.md. Browser layout, device performance, audio, haptics, installed PWA and authenticated cloud validation remain open.
 
 E1 · 117 tests passed. 4,160 profile-weeks replayed before and after the adjustment. Dedicated reaches Ascendant in week 112.. Candidate browser, owner backup validation, device and live rules checks remain open.
+
+E2 · 70 affected suite tests passed, including five new migration, persistence, medal and cloud checks. Candidate browser, owner backup validation, device and live rules checks remain open.

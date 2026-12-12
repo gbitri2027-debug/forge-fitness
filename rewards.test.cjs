@@ -166,3 +166,11 @@ test('replaying an earlier calendar and reopening restores the same credits',()=
   project(s,5);
   assert.deepEqual(project(s,112).xp.history,a.xp.history);
 });
+
+test('E2 monthly history references the registered artwork at its actual difficulty',()=>{
+ const V=require('./visual.js'),r=project(activate(build('Balanced',60)),420);
+ assert.ok(r.medals.length);
+ for(const m of r.medals){
+  assert.ok(V.registry.has(m.icon));assert.equal(V.medalArt(m),V.svg(m.icon.slice(6)));
+ }
+});

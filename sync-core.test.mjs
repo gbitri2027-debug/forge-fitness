@@ -68,3 +68,8 @@ test('nutrition estimate payload round-trips with legacy data and saved meal sna
  const changed=changedRecords(before,after);
  assert.deepEqual(applyRecords(structuredClone(before),changed),after);
 });
+
+test('E2 reject mismatched IDs, empty records and malformed singletons',()=>{
+ for(const r of [cloud('workouts','w',{id:'other'}),cloud('workouts','w',null),cloud('settings','singleton',[]),cloud('favorites','singleton',{}),cloud('workouts','',{})])assert.equal(validCloudRecord(r),false);
+ assert.equal(validCloudRecord(cloud('workouts','w',null,2,true)),true);
+});
