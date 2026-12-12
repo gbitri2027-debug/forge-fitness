@@ -150,3 +150,7 @@ test('concurrent clients converge on one calendar and independent quest edits',(
   assert.deepEqual(l.xp,r.xp);assert.deepEqual(l.objectives,r.objectives);
   assert.deepEqual(Q.quests(l),Q.quests(r));assert.equal(Q.quests(l)[0].current,2);
 });
+test('every one of the 100 catalogue requirements is reachable through synthetic activity evidence',()=>{
+  const {cases,missing}=require('./development/rewards-coverage.cjs')();
+  assert.deepEqual(missing,[]);assert.equal(Object.keys(cases).length,100);
+});

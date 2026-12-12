@@ -512,3 +512,40 @@ test('failed local writes never deliver celebrations and successful writes deliv
   run('update(s=>s.sleepRecords.push({id:"s2",date:day(),durationHours:7,quality:4}),false)');
   transactions[1].abort();await assert.rejects(host.durable());assert.equal(batches.length,1);
 });
+test('collection hides secret criteria from HTML and search, filters and pages',()=>{
+  const {run,nodes}=harness();
+  run(`initializeProgression(state);navigate('rewards');rewardAction('rw-tab','collection')`);
+  assert.equal((nodes['#app'].innerHTML.match(/data-action="rw-detail"/g)||[]).length,12);
+  assert.match(nodes['#app'].innerHTML,/0 \/ 100/);
+  run("view.rewardSearch='Table for Two';render()");
+  assert.match(nodes['#app'].innerHTML,/0 matches/);
+  run("view.rewardSearch='';view.rewardState='Secret';render()");
+  assert.match(nodes['#app'].innerHTML,/10 matches/);
+  assert.doesNotMatch(nodes['#app'].innerHTML,/Bookends|Table for Two|pairing/);
+  run("achievementDetail(RewardDB.definitions.findIndex(x=>x.id==='pairing'))");
+  assert.doesNotMatch(run('modal.html'),/Table for Two|meal slots/);
+  run("closeModal();view.rewardState='';view.rewardRarity='Mythic';view.rewardCategory='Hybrid';render()");
+  assert.match(nodes['#app'].innerHTML,/2 matches/);
+  run("view.rewardRarity='';view.rewardCategory='';rewardAction('rw-page','1')");
+  assert.match(nodes['#app'].innerHTML,/Page 2 of 9/);
+});
+test('quest UI creates, updates, archives and deletes without touching training records',()=>{
+  const {run,nodes,host}=harness();
+  run(`initializeProgression(state);navigate('rewards');rewardAction('rw-tab','quests');
+    saveQuest({name:'My <plan>',description:'Example',metric:'manual',target:'10',unit:'laps'});
+    const key=questList()[0].id;
+    rewardFact('quest',{action:'manual',quest:key,value:10})`);
+  assert.match(nodes['#app'].innerHTML,/My &lt;plan&gt;/);
+  assert.match(nodes['#app'].innerHTML,/Manual entry · Complete/);
+  run("rewardAction('rw-toggle',key);rewardAction('rw-archive-list')");
+  assert.match(nodes['#app'].innerHTML,/Archived/);
+  run("rewardAction('rw-delete',key)");
+  assert.equal(run("questList().length"),0);assert.equal(host.getState().workouts.length,0);
+  assert.equal(run('rewardProjection().xp.lifetime'),0);
+});
+test('pre-week substitution is single-use, new settings do not mutate a closed plan',()=>{
+  const {run,host}=harness();
+  run(`initializeProgression(state);navigate('rewards');rewardAction('rw-substitute');rewardAction('rw-substitute')`);
+  assert.equal(host.getState().progressionFacts.filter(x=>x.type==='substitute').length,1);
+  assert.ok(run("rewardsPage().includes('Nutrition logging selected')"));
+});

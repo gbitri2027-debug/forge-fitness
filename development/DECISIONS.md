@@ -43,3 +43,6 @@ Use sparse plan snapshots, week boundaries and source evidence to generate objec
 
 ## C3
 Use progressionFacts for immutable quest commands, activation, substitutions and sparse period baselines. Rebuild XP and AP from canonical evidence. Calendar event dates carry day precision and local batches carry actual commit-flow timestamps. The app only queues differences after a successful local write. Restores, sync and starts have no delivery path. Earlier stages keep the same storage format.
+
+## C4
+Dashboard opens Missions directly. Compact collection pages show 12 entries, concealed secret metadata and filters. History separates medals, achievement dates, objective results and awarded XP. Archived quest commands remain in personal history and delete is a replay tombstone, never a training deletion.

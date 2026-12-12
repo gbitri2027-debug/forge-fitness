@@ -492,3 +492,36 @@ body:has(.modal-overlay){overflow:hidden}
 .ap-receipt {margin-bottom:var(--gap)}
 .ap-link:focus-visible,.ap-fold summary:focus-visible {outline:2px solid var(--accent)}
 @media(max-width:820px){.ap-grid{grid-template-columns:minmax(0,1fr)}.section-links{flex-wrap:wrap;column-gap:12px;row-gap:0}}
+
+/* Rewards · placeholder marks use shape, labels and color. */
+.rw-page {min-width:0;overflow-wrap:anywhere}
+.rw-page h1 {margin:6px 0 16px}
+.rw-tabs {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-bottom:16px}
+.rw-tabs .btn {padding:8px 4px;min-height:44px}
+.rw-tabs [aria-pressed=true] {background:var(--text);color:var(--bg)}
+.rw-page p,.rw-wrap {color:var(--muted);font-size:14px;line-height:1.55;margin:9px 0;overflow-wrap:anywhere}
+.rw-list {display:grid;gap:8px;margin-top:12px}
+.rw-item {display:grid;width:100%;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;text-align:left;gap:10px;padding:12px;background:var(--panel2);border:1px solid transparent;border-radius:var(--control);font:inherit;color:var(--text);min-height:64px}
+button.rw-item {cursor:pointer}
+.rw-item small {display:block;color:var(--muted);font-size:12px;margin-top:4px}
+.rw-count {font-size:13px;font-weight:600;max-width:100px}
+.rw-objective,.rw-line {padding:14px 0;border-top:1px solid var(--border)}
+.rw-objective:first-of-type {border-top:none}
+.rw-objective .meter .row {gap:6px;flex-wrap:wrap}
+.rw-filters {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.rw-filters .field,.rw-filters select,.rw-filters input {min-width:0;max-width:100%}
+.rw-mark {display:block;flex-shrink:0}
+.rw-0 {color:#b4bdc9}.rw-1 {color:#78baff}.rw-2 {color:#bd9bff}.rw-3 {color:#f4cd5d}.rw-4 {color:#ff657c}
+.rw-pages {margin-top:16px}
+.rw-item:focus-visible,.rw-tabs button:focus-visible {outline:2px solid var(--accent)}
+@media(prefers-color-scheme:light){
+ .rw-0 {color:#586570}.rw-1 {color:#1163a4}.rw-2 {color:#7544bb}.rw-3 {color:#855b00}.rw-4 {color:#b9113a}
+}
+@media(max-width:900px){.rw-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:530px){
+ .section-links{flex-wrap:wrap;gap:0 12px}
+ .rw-item{padding:10px;gap:8px;grid-template-columns:30px minmax(0,1fr) auto;font-size:14px}
+ .rw-count{max-width:67px;font-size:12px}
+ .rw-mark{width:28px}
+}
+@media(max-width:390px){.rw-tabs{grid-template-columns:1fr 1fr}.rw-filters{grid-template-columns:minmax(0,1fr)}}
