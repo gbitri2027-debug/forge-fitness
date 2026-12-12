@@ -86,6 +86,7 @@ const food=(id)=>allFoods().find(x=>x.id===id)||{id,name:'Deleted food',kcal:0,p
 const asDate=(v)=>v||day();
 const lastWorkout=()=>[...state.workouts].sort((a,b)=>new Date(b.finishedAt)-new Date(a.finishedAt))[0];
 const doneSets=(w)=>w.exercises.flatMap(x=>x.sets.filter(s=>s.complete&&!s.skipped).map(s=>({...s,exerciseId:x.exerciseId}))) ;
+const countLabel=(n,noun)=>n+' '+noun+(n===1?'':'s');
 const validSets=(w)=>w.exercises.reduce((n,x)=>n+x.sets.filter(s=>s.complete&&!s.skipped).length,0);
 const volume=(w)=>sum(doneSets(w).filter(s=>exercise(s.exerciseId).track==='weight'),s=>Math.max(0,num(s.reps))*Math.max(0,num(s.weight)));
 const durationFmt=(sec)=>{sec=Math.max(0,Math.round(sec));return sec>=3600?`${Math.floor(sec/3600)}h ${Math.floor(sec%3600/60)}m`:`${Math.floor(sec/60)}m ${sec%60}s`};
@@ -305,8 +306,8 @@ function homePage(){
     <section class="card training-focus">
       <div class="eyebrow">${status}</div>
       <h2>${e(live?.name||next?.session.name||'Ready to train?')}</h2>
-      <div class="muted">${live?validSets(live)+' sets logged · '+live.exercises.length+' exercises':next?
-        e(next.program.name)+' · '+next.session.exercises.length+' exercises':'Start a blank workout or follow a program.'}</div>
+      <div class="muted">${live?countLabel(validSets(live),'set')+' logged · '+countLabel(live.exercises.length,'exercise'):next?
+        e(next.program.name)+' · '+countLabel(next.session.exercises.length,'exercise'):'Start a blank workout or follow a program.'}</div>
       <div class="focus-actions">${launch}${live?'':action('quick-start','Freestyle','btn ghost')}</div>
     </section>
     <section class="card weekly"><div class="row between"><h3>This week</h3><b>${week.length} / ${target} sessions</b></div>
@@ -421,7 +422,7 @@ function liveWorkoutPage(){
     ${action('workout-rename','Rename','btn small ghost')}</div>
     <div class="workout-sticky">
       <div class="row between"><b id="workout-clock">${durationFmt((Date.now()-new Date(w.startedAt).getTime())/1000)}</b>
-      <span class="micro" id="set-count" aria-live="polite">${validSets(w)} sets done</span>
+      <span class="micro" id="set-count" aria-live="polite">${countLabel(validSets(w),'set')} done</span>
       ${action('workout-finish','Finish','btn primary')}</div>
       <div class="rest-area row between ${w.restUntil>Date.now()?'':'hide'}">
         <b>Rest <span id="rest-clock">${clockFmt(Math.ceil((w.restUntil-Date.now())/1000))}</span></b>
@@ -482,7 +483,7 @@ function setRow(x,set,index,prev){
 function updateSessionBar(){
   const w=state.activeWorkout,count=$('#set-count'),rest=$('.workout-sticky .rest-area');
   if(!w)return;
-  if(count)count.textContent=validSets(w)+' sets done';
+  if(count)count.textContent=countLabel(validSets(w),'set')+' done';
   if(rest){rest.classList.toggle('hide',!(w.restUntil>Date.now()));refreshTimers();}
 }
 function refreshSet(button,x,set){
