@@ -1,6 +1,8 @@
-# FORGE Fitness 1.5.0
+# FORGE Fitness 1.6.0
 
-FORGE is a sporty offline-first workout, body, nutrition, cardio, and sleep tracker. It saves immediately to IndexedDB. Version 1.2 **adds optional private synchronization** between your MacBook and iPhone using Firebase's no-billing Spark plan and Cloud Firestore.
+[Release checks and rollback](RELEASE-1.6.0.md) · [Release notes](CHANGELOG.md)
+
+FORGE is a sporty offline-first workout, body, nutrition, cardio, and sleep tracker. It saves immediately to IndexedDB. It supports optional private synchronization between your MacBook and iPhone using Firebase's no-billing Spark plan and Cloud Firestore.
 
 **Read [FREE-SYNC-SETUP.md](FREE-SYNC-SETUP.md) before changing your app.** It contains the exact step-by-step process for creating a no-billing project, publishing secure rules, configuring the public web app, safeguarding backups, updating GitHub Pages, and safely merging existing Mac/iPhone data.
 
@@ -40,10 +42,10 @@ Then browse to <http://localhost:8080>. You can use it normally without cloud co
 - `index.html`, `styles.css`, `app.js`, `sw.js`, `manifest.webmanifest`, `assets/`: existing app (with small additions).
 - `sync-client.mjs`: optional Firebase Authentication, Cloud Firestore sync, offline outbox, and conflict review.
 - `sync-core.mjs`: framework-independent sync record transformations.
-- `firebase-config.js`: **PUBLIC** Firebase browser configuration. `null` by default.
+- `firebase-config.js`: public Firebase web configuration. For isolated tests set `window.FORGE_FIREBASE_CONFIG = null;` in the local test copy.
 - `firestore.rules`: restricts database access to one user UID, which you **must insert** before publishing.
 - `FREE-SYNC-SETUP.md`: the required setup and data migration instructions.
-- `smoke-test.cjs`: original v1.1 application test suite.
+- `smoke-test.cjs`: application and interface smoke tests.
 - `sync-core.test.mjs`: separate sync transformation and data safety tests.
 
 ## Run checks (optional; requires Node.js)
@@ -53,7 +55,7 @@ node --check app.js
 node --check sync-client.mjs
 node --check sync-core.mjs
 node smoke-test.cjs
-node --test sync-core.test.mjs
+node --test sync-core.test.mjs reliability.test.cjs pwa.test.cjs
 ```
 
 ## Important limits / verification

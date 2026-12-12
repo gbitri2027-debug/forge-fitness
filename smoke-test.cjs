@@ -51,5 +51,36 @@ vm.runInContext(fs.readFileSync(__dirname+'/app.js','utf8')+'\nglobalThis.test={
  assert.equal(t.labelValues('Energy 837 kJ 200 kcal').kcal,200);
  assert.equal(t.labelValues('Grassi 7,5 g').fat,7.5);
  for(const [name,render]of Object.entries(t.pages)){assert.ok(render().length>100,name+' populated')}
+ // Stage B: check generated UI and logging against synthetic data only.
+ assert.match(t.pages.settings(),/>1\.6\.0</);
+ assert.match(t.pages.home(),/training-focus/);
+ assert.match(t.pages.nutrition(),/Saved meals/);
+ const run=script=>vm.runInContext(script,shim);
+ assert.match(run("foodOptions('chick breast')"),/Chicken Breast/);
+ assert.doesNotMatch(run("foodOptions('chick breast')"),/Banana/);
+ assert.match(run("foodOptions('not-a-match')"),/No matching foods/);
+ const chart=run("trendChart([{date:'2026-03-01',value:1},{date:'2026-03-02',value:2},{date:'2026-03-11',value:3}],'kg')");
+ assert.match(chart,/34\.80,55\.00/); // day 1 of 10 lies 10% along the time axis
+ assert.doesNotMatch(chart,/NaN|Infinity/);
+ s.bodyRecords.push({id:'m1',date:'2026-03-01',weight:83.5},{id:'m2',date:'2026-03-02',waist:88});
+ assert.match(t.pages.progress(),/83\.5 <span>kg/);
+ const live=['db-bench','plank','assisted-pullup','pushup'].map(exerciseId=>t.sessionToActive({exerciseId,sets:2,reps:8,rest:60}));
+ s.activeWorkout={id:'active',name:'A',startedAt:new Date().toISOString(),exercises:live};
+ const workout=t.pages.workout();
+ for(const key of ['weight','reps','durationSec','assisted','rpe','rir','restSec','notes'])
+   assert.ok(workout.includes('data-field="'+key+'"'),key);
+ assert.match(workout,/20 × 10/);
+ assert.doesNotMatch(workout,/set-table/);
+ assert.match(workout,/data-action="exercise-details"/);
+ const set=live[0].sets[0],dataset={ex:live[0].uid,set:set.id};
+ const press=action=>t.btnClick({target:{closest:()=>({dataset:{...dataset,action}})}});
+ const before=nodes['#app'].innerHTML;
+ press('copy-set');assert.equal(set.weight,20);assert.equal(set.reps,10);
+ press('set-done');assert.ok(set.complete&&s.activeWorkout.restUntil>Date.now());
+ const until=s.activeWorkout.restUntil;press('rest-add');assert.equal(s.activeWorkout.restUntil,until+15000);
+ press('rest-skip');assert.equal(s.activeWorkout.restUntil,null);
+ press('set-skip');assert.ok(set.skipped&&!set.complete);
+ assert.equal(nodes['#app'].innerHTML,before);
+ console.log('PASS: Stage B navigation, body history, dated trends, food filtering, four logging modes, repeat set and rest actions.');
  console.log('PASS: 10 pages, generated plans, equipment filtering, macros, weighted volume, populated dashboards, Smart Nutrition ranges, v1 backups and saved meals.');
 })().catch(e=>{console.error(e);process.exitCode=1});

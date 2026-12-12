@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.0 — Release candidate
+
+- **Stage A — Reliability.** Start IndexedDB writes immediately, restore records and illustrations together, and pause sync after interrupted replacements. Validate nested backups and workout inputs. Preserve preference drafts and allow measurement clearing.
+- **Stage B — Interface.** Add system light and dark styling, reorganize mobile navigation and the dashboard, streamline set logging and rest controls, and show dated trends and nutrition ranges.
+- **Stage C — Release safeguards.** Use current local edits for conflict decisions and retry failed sync metadata writes. Preserve saved fractional loads on import. Precache a versioned app shell and wait for open sessions to close before switching versions.
+
+The database and JSON backup schema remain at version 1. Illustrations and active sessions stay local and are included in JSON exports. No new dependencies or billing changes. See [release checks and rollback](RELEASE-1.6.0.md) before publishing.
+
 ## 1.5.0 — Smart Nutrition
 
 - Capture or upload a food photo and review suggestions from a Food-101 classifier running on your device. The first run downloads the open model and runtime. Photos and recognized label text stay on the device.
