@@ -3,3 +3,10 @@ Baseline v1.6.0 · Node 24.24.0 · node --test *test.* · 35 passed, zero skippe
 Checkpoint 2 · 43/43 Node tests. Corrected a test that expected a level at negative XP. Simulation outputs in BALANCE.md.
 Checkpoint 3 · 47/47 Node tests including two-device pure merge and IndexedDB doubles. Updated Settings version assertion and corrected inclusive day-28 fixture. No live cloud writes.
 Checkpoint 4 · UI harness confirmed source display, protection form, persistence and early end. Real Chrome launch aborted, localhost binding denied and local file preview blocked. No mobile or visual pass claimed.
+
+## Stage A final
+Run from the root with Node 24.24.0. No dependency installation.
+- node --test *test.* returned 51 passed, zero failed, zero skipped independently with TZ=Europe/Rome, America/Los_Angeles and Asia/Tokyo. The smoke script is counted as a single suite entry.
+- node development/simulate.cjs produced identical BALANCE.md output across all three zones. Nine profiles, each with and without hypothetical future rewards, 157 full weeks. A 12-week interruption caused one demotion and 15,552 XP loss. The protected equivalent lost zero XP. Both recovered secure status.
+- git diff --check clean. PWA cache checks use a worker double. Node VM tests exercise form submission, rank display, backup validation, simulated storage aborts and sync. No actual user records used.
+- Not verified in real Safari, installed iPhone PWA, desktop browser, authenticated Firestore or live rules simulator. Before release, use the isolated release procedure with synthetic fixtures and a test-only owner. Check mobile overflow, break controls, cached reload, restoring old JSON, cross-device convergence and permission rejection. Do not point a development build at production. No deployments.

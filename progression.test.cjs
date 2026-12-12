@@ -53,7 +53,7 @@ test('closed weeks, plan changes and non-training exclusion',()=>{
 });
 test('weekly cap, maximum buffer, all rank transitions, peak, demotion, offline replay and return',()=>{
   const s=train(fixture(),900);
-  for(let i=0;i<900;i++)for(const type of ['power','mobility','cardio'])s.workouts.push(workout(i,type));
+  for(let i=0;i<900;i++)for(const type of ['power','mobility','cardio'])s.workouts.push({...workout(i,type),durationSec:1200});
   const top=read(s,899);
   assert.equal(top.weekly[0].earned,1400);assert.equal(top.balance,A.levels[100]+1400);
   assert.equal(top.level,100);assert.ok(top.lifetime>top.balance);
@@ -71,7 +71,10 @@ test('decay compounds once on closed weeks, protection freezes, rest limited',()
   assert.equal(read(s,29).status,'Protection active');assert.equal(read(s,41).balance,100);
   assert.equal(read(s,42).balance,99);
   s.progressionFacts.push(entry('rest',6),entry('rest',6,{},'second'),entry('rest',13));
-  assert.equal(read(s,20).balance,115);
+  assert.equal(read(s,20).balance,100);
+  s.workouts.push(workout(1));
+  assert.equal(read(s,20).balance,215);
+  assert.equal(read(s,20).idle,7);
 });
 test('Rome DST and UTC midnight, malformed facts and future records',()=>{
   assert.equal(A.dateOf('2026-03-29T22:00Z'),'2026-03-30');
@@ -99,4 +102,30 @@ test('sustained partial maintenance loss requires repeated misses, no idle doubl
   const a=read(s,100);
   assert.ok(a.history.some(h=>h.type==='Low adherence'));
   assert.ok(!a.history.some(h=>h.type==='Inactivity'));
+});
+test('conflict forks cannot double credit a moved record or duplicate start events',()=>{
+  const s=fixture();s.workouts=[workout(1),{...workout(3),syncRecoveredFrom:'strength1'}];
+  assert.equal(read(s,7).balance,100);
+  s.progressionFacts.push(entry('start',4,{days:[]}));
+  assert.equal(read(s,7).days.length,4);
+});
+test('loaded work requires weight and timed records need seconds',()=>{
+  const s=fixture();s.workouts.push(workout(1));
+  const score=track=>A.replay(s,id=>({kind:'strength',id,track}),date(2)).balance;
+  assert.equal(score('weight'),0);assert.equal(score('time'),0);
+  for(const x of s.workouts[0].exercises[0].sets)Object.assign(x,{weight:10,durationSec:15});
+  assert.equal(score('weight'),100);assert.equal(score('time'),100);
+});
+test('rank hook stays silent on reopening and warns only before a possible drop',()=>{
+  const s=fixture(),events=[];
+  for(let i=-37;i<0;i++)s.workouts.push(workout(i));
+  const before=read(s,0);
+  s.cardioSessions.push({id:'c',date:date(-1),durationSec:600});
+  const after=read(s,20);
+  A.emitChanges(null,after,x=>events.push(x));
+  A.emitChanges(before,after,x=>events.push(x));
+  A.emitChanges(after,read(s,20),x=>events.push(x));
+  assert.equal(events.length,1);assert.equal(events[0].kind,'promotion');
+  assert.equal(after.status,'Demotion pending');assert.equal(read(s,21).rank,0);
+  assert.equal(A.dateOf('2026-03-29T23:59:00'),'2026-03-29');
 });

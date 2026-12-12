@@ -1,4 +1,6 @@
-# FORGE Fitness 1.6.0
+# FORGE Fitness 1.7.0-dev.A · ASCENSION
+
+Development only. Production remains 1.6.0. Open **My rank** on Today or **Progress → Rank**. See [Stage A decisions](development/DECISIONS.md), [balance](development/BALANCE.md) and [verification](development/TEST_RESULTS.md). Use synthetic records and disabled Firebase in an isolated test copy. Live synchronization requires a separately authorized owner-only rule update for progressionFacts before rollout.
 
 [Release checks and rollback](RELEASE-1.6.0.md) · [Release notes](CHANGELOG.md)
 

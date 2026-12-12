@@ -35,7 +35,7 @@ test('incomplete install preserves prior shell and does not force activation',as
   assert.equal(storage.get(legacy).get(scope+'index.html'),'old');
   assert.doesNotMatch(source('sw.js'),/skipWaiting|clients\.claim|indexedDB/);
 });
-test('v1.6.0 shell starts offline, covers the manifest and leaves unrelated caches alone',async()=>{
+test('development shell starts offline, covers the manifest and leaves unrelated caches alone',async()=>{
   const {dispatch,storage}=worker();
   storage.get(legacy).set('https://test.invalid/another-site/','untouched');
   await dispatch('install');await dispatch('activate');

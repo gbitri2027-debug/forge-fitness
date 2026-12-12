@@ -57,19 +57,19 @@ function ascensionPage(){
     <p>Protection pauses inactivity and freezes consistency for the week. No XP for starting a break. Dates use Rome time.</p>
     ${r.pauses.map(p=>`<p>${e(p.reason)} · through ${p.end}</p>${action('xp-end','End after today','btn','data-id="'+e(p.id)+'"')}`).join('')}
     ${action('xp-pause',r.pauses.length?'Add another period':'Protect a break','btn primary')}
-    ${r.canRest?action('xp-rest','Confirm rest today','btn'):'<p class="micro">Rest credit is available on an unprotected day off with an active schedule and no training.</p>'}
+    ${r.canRest?action('xp-rest','Confirm rest today','btn'):'<p class="micro">Rest credit is available after a training day this week, on an unprotected day off with an active schedule.</p>'}
   </section>
   <section class="card"><h3>Rank history</h3>
     ${r.changes.slice().reverse().map(h=>`<p>${h.date} · ${h.to>h.from?'Promotion':'Demotion'}<br>${R[h.from][0]} → ${R[h.to][0]} · ${xpNumber(h.balance)} XP</p>`).join('')||'<p>No rank changes yet.</p>'}
     <details><summary>All ranks and maintenance targets</summary>${R.map(([name,l,x,t])=>`<p>${name} · L${l} · ${xpNumber(x)} XP · ${t}%</p>`).join('')}</details>
   </section>
   <section class="card"><h3>Historical credit</h3>
-    <p>Before ${r.origin} · ${m.count} awards · ${xpNumber(m.xp)} lifetime XP · ${xpNumber(m.competitive)} competitive XP. No earlier streaks or losses.</p>
+    <p>Before ${r.origin} · ${m.count} awards · ${xpNumber(m.xp)} lifetime XP · ${xpNumber(m.competitive)} competitive XP. No earlier streaks or losses. Recovered sync copies share credit with their original.</p>
     <details><summary>How XP works</summary>
-    <p>Log two completed working sets of one kind. Strength or calisthenics earns 100, mobility 30, power or agility 60. Mixed workouts use one leading kind. Cardio needs 10 minutes for 60. One per category daily. Up to two improved exercise records earn 20 each. Only these rewards get the multiplier.</p>
-    <p>Food 10, sleep 5 and confirmed scheduled rest 15 after day close. Weekly overflow goes to lifetime only. The top rank holds up to ${c.buffer} extra competitive XP. Extra training is optional. Editing or deleting records recalculates totals and peaks.</p>
+    <p>Log two completed working sets of one kind. Loaded exercises need a positive weight. Strength or calisthenics earns 100, mobility 30, power or agility 60. Mixed workouts use one leading kind. Cardio needs 10 minutes for 60. One per category daily. Up to two improved exercise records earn 20 each. Only these rewards get the multiplier.</p>
+    <p>Food 10, sleep 5 and confirmed scheduled rest 15 after day close. Confirmed rest pauses the idle clock. Weekly overflow goes to lifetime only. The top rank holds up to ${c.buffer} extra competitive XP. Extra training is optional. Editing or deleting records recalculates totals and peaks.</p>
     <p>Each training day covers one target in that week. Closed weeks at 80% add one week, 60% freeze, 40% lose two, under 40% lose four and zero loses eight. Without a plan consistency freezes.</p>
-    <p>After 14 idle days, the first loss is 1% at 21 days, then 2% at 28, 3% weekly through week eight and 5% weekly thereafter. Losses round up. After 28 qualifying days below target and multiple misses, training can trigger a 1% maintenance loss. Idle deductions reset this warning. Only crossing a rank threshold changes rank. Lifetime stays intact.</p>
+    <p>After 14 idle days, the first loss is 1% at 21 days, then 2% at 28, 3% weekly through week eight and 5% weekly thereafter. Losses round up. After 28 qualifying days below target and multiple misses, a 1% loss applies if you trained in the last seven days. Idle deductions reset this warning. Only crossing a rank threshold changes rank. Lifetime stays intact.</p>
     </details></section>
   ${xpRows(r)}</div>`;
 }

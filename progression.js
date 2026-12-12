@@ -15,7 +15,17 @@ const config={
 };
 for(const row of config.ranks)row[2]=Math.round(row[2]*config.rankScale);
 const fmt=new Intl.DateTimeFormat('sv-SE',{timeZone:config.zone,year:'numeric',month:'2-digit',day:'2-digit'});
-const dateOf=t=>Number.isFinite(new Date(t).getTime())?fmt.format(new Date(t)):'';
+// A legacy local datetime without an offset is a wall-date label, not a device-local instant.
+function instant(t){
+  if(typeof t==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?$/.test(t))return Date.parse(t+'Z');
+  return new Date(t).getTime();
+}
+function dateOf(t){
+  const value=instant(t);
+  if(!Number.isFinite(value))return '';
+  if(typeof t==='string'&&t.includes('T')&&!/(Z|[+-]\d{2}:?\d{2})$/i.test(t))return t.slice(0,10);
+  return fmt.format(value);
+}
 const day=n=>new Date(n*86400000).toISOString().slice(0,10);
 const number=s=>Date.parse(s+'T00:00:00Z')/86400000;
 const valid=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&s>='1900-01-01'&&s<'2200'&&Number.isInteger(number(s))&&day(number(s))===s;
@@ -65,9 +75,17 @@ function sources(s,lookup,today){
     const b=buckets.get(date);
     if(!b.has(slot))b.set(slot,{type,id});
   }
-  const unique=rows=>[...rows].filter(x=>x.id).sort((a,b)=>cmp(a.id,b.id)).filter(x=>!seen.has(x.id)&&seen.add(x.id));
+  // A recovered conflict copy is not independent proof of a second session.
+  function unique(rows){
+    return [...rows].filter(x=>x.id).sort((a,b)=>Number(!!a.syncRecoveredFrom)-Number(!!b.syncRecoveredFrom)||cmp(a.id,b.id))
+      .filter(x=>{
+        const key=x.syncRecoveredFrom||x.id;
+        if(seen.has(key))return false;
+        seen.add(key);return true;
+      });
+  }
   const workouts=unique(s.workouts).filter(w=>w.finishedAt&&valid(dateOf(w.finishedAt))&&dateOf(w.finishedAt)<=today)
-    .sort((a,b)=>Date.parse(a.finishedAt)-Date.parse(b.finishedAt)||cmp(a.id,b.id));
+    .sort((a,b)=>instant(a.finishedAt)-instant(b.finishedAt)||cmp(a.id,b.id));
   const recordDays=new Map();
   for(const w of workouts){
     const date=dateOf(w.finishedAt),counts=new Map(),marks=new Map();
@@ -78,6 +96,7 @@ function sources(s,lookup,today){
         if(!set.complete||set.skipped||set.warmup||set.warmUp||set.type==='warmup')continue;
         const metric=ex.track==='time'?+set.durationSec:+set.reps;
         if(!Number.isFinite(metric)||metric<=0)continue;
+        if(ex.track==='weight'&&!(Number.isFinite(+set.weight)&&+set.weight>0))continue;
         counts.set(ex.kind,(counts.get(ex.kind)||0)+1);
         if(ex.kind==='mobility'||ex.track==='assisted')continue;
         const score=ex.track==='weight'?(+set.weight)*(1+metric/30):metric;
@@ -86,6 +105,7 @@ function sources(s,lookup,today){
     }
     const [type,total]=[...counts].sort((a,b)=>b[1]-a[1]||cmp(a[0],b[0]))[0]||[];
     if(!type||total<config.minimumSets)continue;
+    if(type==='cardio'&&!(w.durationSec>=config.cardioSeconds))continue;
     add(date,type,w.id,['strength','calisthenics'].includes(type)?'lift':['power','agility'].includes(type)?'speed':type);
     if(!recordDays.has(date))recordDays.set(date,new Set());
     const hits=recordDays.get(date);
@@ -137,7 +157,8 @@ function replay(s,lookup,today,projection=0){
     history.push(event);
     if(rank(before)!==rank(balance))changes.push({...event,from:rank(before),to:rank(balance)});
   }
-  const earliest=Math.min(origin,...Array.from(buckets.keys(),number));
+  let earliest=origin;
+  for(const key of buckets.keys())earliest=Math.min(earliest,number(key));
   for(let n=earliest;n<=until;n++){
     const date=day(n),wd=weekday(n),live=n>=origin,closed=n<until;
     if(!wd){
@@ -158,10 +179,11 @@ function replay(s,lookup,today,projection=0){
     if(trained)idle=0;
     if(protectedNow)frozen=true;
     if(!closed)break;
-    if(eligible&&!protectedNow&&!trained&&!days.includes(wd)&&rests.has(n))
-      post(date,'rest','recovery',rests.get(n),config.rewards.recovery);
-    if(!protectedNow&&!trained)idle++;
-    const penalty=idle&&idle%7===0&&!protectedNow?band(config.decay,idle/7):0;
+    const rest=eligible&&done>0&&!protectedNow&&!trained&&!days.includes(wd)&&rests.has(n);
+    if(rest)post(date,'rest','recovery',rests.get(n),config.rewards.recovery);
+    const inactive=!protectedNow&&!trained&&!rest;
+    if(inactive)idle++;
+    const penalty=inactive&&idle&&idle%7===0?band(config.decay,idle/7):0;
     if(penalty&&balance)post(date,'decay','Inactivity',idle+' unprotected days · '+penalty+'%',-Math.ceil(balance*penalty/100));
     const scheduled=eligible&&!protectedNow&&days.includes(wd)?1:0;
     const attended=eligible&&!protectedNow&&trained?1:0;
@@ -179,7 +201,7 @@ function replay(s,lookup,today,projection=0){
     if(ratio===null||ratio>=config.ranks[rank(balance)][3]||protectedNow||penalty)low=0;
     else if(window.length===config.maintenanceDays&&eligible&&!window.some(r=>r.protectedNow||r.penalty)){
       low++;
-      if(low>=config.lowDays&&trained&&need-met>=2){
+      if(low>=config.lowDays&&idle<7&&need-met>=2){
         post(date,'maintenance','Low adherence',low+' days below target · '+config.maintenanceLoss+'%',-Math.ceil(balance*config.maintenanceLoss/100));
         low=0;
       }
@@ -192,15 +214,25 @@ function replay(s,lookup,today,projection=0){
     }
   }
   const target=config.ranks[rank(balance)][3],next=config.boosts.find(([w])=>w>weeks);
-  const status=protectedNow?'Protection active':balance&&(idle>=20||low>=config.lowDays-1)?'Demotion pending':
+  const nextIdle=idle>=20&&(idle+1)%7===0?band(config.decay,(idle+1)/7):0;
+  const pending=Math.max(nextIdle,low>=config.lowDays-1&&idle<7?config.maintenanceLoss:0);
+  const couldDrop=target>0&&balance-Math.ceil(balance*pending/100)<config.ranks[rank(balance)][2];
+  const status=protectedNow?'Protection active':couldDrop?'Demotion pending':
     (ratio!==null&&ratio<target)||idle>=14?'At risk':'Secure';
   return {balance,lifetime,peak,rank:rank(balance),level:level(balance),weeks,boost:boost(weeks),next,
     status,target,ratio,idle,low,history,changes,weekly,base,bonus,capped,migration,earned,days,
     pauses:pauses.filter(p=>p.last>=until&&!ends.has(p.id)),origin:day(origin),
-    canRest:until>=firstMonday&&days.length>0&&!days.includes(weekday(until))&&!protectedNow&&!rests.has(until)&&
+    canRest:done>0&&until>=firstMonday&&days.length>0&&!days.includes(weekday(until))&&!protectedNow&&!rests.has(until)&&
       ![...(buckets.get(today)||[]).keys()].some(k=>!['nutrition','sleep'].includes(k))};
 }
-const api={config,levels,level,rank,boost,dateOf,day,number,validFact,fact,schedule,replay};
+// Stage D can subscribe to verified, committed changes. Initial load and replays are silent.
+function emitChanges(before,after,receive){
+  if(!before)return;
+  const known=new Set(before.changes.map(x=>x.key+'/'+x.to));
+  for(const event of after.changes)if(!known.has(event.key+'/'+event.to))
+    receive({...event,kind:event.to>event.from?'promotion':'demotion'});
+}
+const api={emitChanges,config,levels,level,rank,boost,dateOf,day,number,validFact,fact,schedule,replay};
 if(typeof module!=='undefined')module.exports=api;
 else root.Ascension=api;
 })(globalThis);
