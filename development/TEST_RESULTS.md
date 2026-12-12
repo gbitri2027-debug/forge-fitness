@@ -30,3 +30,5 @@ B5 · 78 Node tests passed in all three zones. Both simulations matched expected
 C1 · 83 Node tests passed including all 78 prior checks. App integration and live validation pending.
 
 C2 · 89 Node tests passed and 13 profiles completed 157 weeks. Application wiring, previews and device checks pending.
+
+C3 · 95 Node tests passed including all ten automatic quest types, manual isolation, merge convergence, atomic aborts and event suppression. Real device and cloud tests remain open. No live writes.

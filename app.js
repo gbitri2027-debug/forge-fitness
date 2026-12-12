@@ -119,6 +119,7 @@ function writeEntries(entries){
 }
 function idbSet(key,value){return writeEntries([[key,value]])}
 function save(){
+  rewardCache=null;
   if(!persistent||replacing)return;
   lastWrite=idbSet('state',state);
   lastWrite.catch(()=>{
@@ -144,7 +145,7 @@ async function replaceLocal(next,images=null){
   if(root)root.inert=true;
   try{
     await writeEntries(entries);
-    state=next;delete view.apReceipt;
+    state=next;rewardCache=null;delete view.apReceipt;
     checkpoint=token;
     if(images)exerciseIllustrations=images;
   }finally{
@@ -155,26 +156,34 @@ async function replaceLocal(next,images=null){
 }
 function initializeProgression(s){
   s.progressionFacts??=[];
-  if(!Array.isArray(s.progressionFacts)||!s.progressionFacts.every(Ascension.validFact))
+  if(!Array.isArray(s.progressionFacts)||!s.progressionFacts.every(RewardQuests.validate))
     throw Error('Invalid progression data');
   checkProfiles(s);
+  const campaign=rewardPlan(s);
   if(!s.progressionFacts.some(f=>f.type==='start'))
-    s.progressionFacts.push(Ascension.fact(uid(),'start',Date.now(),{days:Ascension.schedule(s),apVersion:1}));
+    s.progressionFacts.push(Ascension.fact(uid(),'start',Date.now(),{days:Ascension.schedule(s),apVersion:1,campaign}));
   else if(!s.progressionFacts.some(f=>f.type==='athlete'||(f.type==='start'&&f.apVersion===1)))
-    s.progressionFacts.push(Ascension.fact(uid(),'athlete',Date.now()));
+    s.progressionFacts.push(Ascension.fact(uid(),'athlete',Date.now(),{campaign}));
+  else if(!s.progressionFacts.some(f=>f.campaign&&['start','athlete','campaign'].includes(f.type)))
+    s.progressionFacts.push(Ascension.fact(uid(),'campaign',Date.now(),{campaign}));
   else return false;
   return true;
 }
 function update(fn,rerender=true){
   if(replacing)throw Error("Local replacement in progress.");
   const before=window.FORGE_SYNC?.onLocalUpdate?structuredClone(state):null;
-  const previous=Ascension.schedule(state);
+  const oldPlan=rewardPlan(state),previous=oldPlan.days;
+  const prior=state.progressionFacts.some(f=>f.campaign)?rewardProjection():null;
+  freezeBrief(state,prior);
   fn(state);
-  const days=Ascension.schedule(state);
+  const campaign=rewardPlan(state),days=campaign.days;
+  if(JSON.stringify(oldPlan)!==JSON.stringify(campaign))
+    state.progressionFacts.push(Ascension.fact(uid(),'context',Date.now(),{campaign}));
   if(previous.join()!==days.join())
     state.progressionFacts.push(Ascension.fact(uid(),'plan',Date.now(),{days}));
   save();
   if(before)window.FORGE_SYNC.onLocalUpdate(before,state);
+  trackRewards(prior,lastWrite);
   if(rerender)render();
 }
 function toast(message,type='success'){let prev=$('.toast');prev?.remove();const n=document.createElement('div');n.className='toast '+(type==='error'?'error':'');n.setAttribute('role','status');n.textContent=message;document.body.append(n);clearTimeout(toastTimer);toastTimer=setTimeout(()=>n.remove(),3700)}
@@ -614,7 +623,7 @@ function routeSVG(route){if(!route?.length)return `<div class="gps-map" style="d
 function sleepPage(){const all=[...state.sleepRecords].sort((a,b)=>b.date.localeCompare(a.date)),last=all[0],week=all.filter(x=>new Date(x.date).getTime()>Date.now()-7*864e5);return `<div class="page-header"><div><h1>Sleep</h1></div><div class="page-actions">${action('sleep-quick','+ Quick log','btn primary')}${action('sleep-detailed','Detailed log','btn')}</div></div><div class="grid cols-3">${metric('LAST NIGHT',last?f(last.durationHours)+' <span>hours</span>':'—','Latest sleep record')}${metric('7-DAY AVERAGE',week.length?f(avg(week.map(x=>x.durationHours)))+' <span>hours</span>':'—',`${week.length} records in last 7 days`)}${metric('SLEEP QUALITY',last?f(last.quality,0)+' <span>/ 5</span>':'—','Latest self-rating')}</div><div class="split" style="margin-top:16px"><div class="card"><div class="card-head"><h3>Sleep duration</h3><span class="tag">Recent entries</span></div>${all.length?trendChart(all.slice(0,12).map(x=>({date:x.date,value:x.durationHours})),'h'):empty('☾','No sleep data yet','Log your sleep to identify your patterns.')}</div><div class="card"><div class="card-head"><h3>Sleep quality</h3><span class="tag">1–5 scale</span></div>${all.length?bars(all.slice(0,7).reverse().map(x=>x.quality),all.slice(0,7).reverse().map(x=>dateFmt(x.date,{weekday:'short'}))):empty('☾','No quality ratings','Sleep quality ratings will appear here.')}</div></div><div class="card" style="margin-top:16px"><div class="card-head"><h3>Sleep history</h3><span class="tag">${all.length} entries</span></div>${all.length?all.map(x=>`<div class="list-item"><div><div class="main-line">${dateFmt(x.date,{weekday:'short',month:'short',day:'numeric'})} — ${f(x.durationHours)} hours</div><div class="sub-line">Quality ${e(x.quality)}/5 ${x.bedtime?'· '+e(x.bedtime)+' to '+e(x.wakeup):''}${x.awakenings?' · '+e(x.awakenings)+' awakenings':''}${x.naps?' · '+e(x.naps)+' min nap':''}${x.notes?' · '+e(limit(x.notes,55)):''}</div></div><div class="row">${action('sleep-edit','Edit','btn small',`data-id="${e(x.id)}"`)}${action('sleep-delete','×','btn small danger',`data-id="${e(x.id)}"`)}</div></div>`).join(''):empty('☾','No sleep entries','Use quick logging or fill in detailed sleep information.')}</div>`}
 function settingsPage(){const s=state.settings;return `<div class="page-header"><div><h1>Settings</h1></div></div>${window.FORGE_SYNC?.panelHTML?.()||'<div id="forge-sync-panel" class="card"><h3>Cloud synchronization</h3><p>Loading optional cloud integration…</p></div>'}<div class="split"><div class="card"><div class="card-head"><h3>Training preferences</h3><span class="tag">Personal defaults</span></div><form data-form="settings"><div class="form-grid">${field('days','Default workout days/week',s.days,'number','min="1" max="7"')}${selectField('experience','Experience',['beginner','intermediate','advanced'].map(x=>[x,cap(x)]),s.experience)}${selectField('scheduleMode','Program schedule',[['flex','Flexible sequence'],['fixed','Fixed weekdays']],s.scheduleMode)}${selectField('environment','Default environment',[['gym','Gym'],['home','Home']],s.environment)}${field('restSeconds','Rest timer (seconds)',s.restSeconds,'number','min="0" max="600"')}</div><div class="modal-actions"><button type="submit" class="btn primary">Save preferences</button></div></form></div><div class="card"><div class="card-head"><h3>Data safety</h3><span class="tag ${persistent?'lime':'red'}">${persistent?'LOCAL STORAGE READY':'STORAGE UNAVAILABLE'}</span></div><div class="info-box">Your records are saved in this browser's IndexedDB. Clearing browser/site data or removing an app may delete them. Export backups regularly and keep them somewhere safe.</div><div class="stack" style="margin-top:15px">${action('backup-export','↓ Export complete JSON backup','btn full primary')}${action('backup-import','↑ Restore from JSON backup','btn full')}${action('csv-all','↓ Export data to CSV…','btn full')}${action('backup-help','Backup and install instructions','btn full ghost')}</div></div></div>
 <div class="split" style="margin-top:16px"><div class="card"><div class="card-head"><h3>Gym equipment</h3><span class="micro">Saves automatically</span></div><div class="grid cols-2 equipment-grid">${EQUIPMENT.map((x,i)=>`<label class="check-row"><input type="checkbox" id="equipment-gym-${i}" data-equipment="gym" value="${e(x)}" ${s.gymEquipment.includes(x)?'checked':''}><span>${e(x)}</span></label>`).join('')}</div></div><div class="card"><div class="card-head"><h3>Home equipment</h3><span class="micro">Saves automatically</span></div><div class="grid cols-2 equipment-grid">${EQUIPMENT.map((x,i)=>`<label class="check-row"><input type="checkbox" id="equipment-home-${i}" data-equipment="home" value="${e(x)}" ${s.homeEquipment.includes(x)?'checked':''}><span>${e(x)}</span></label>`).join('')}</div></div></div>
-<div class="card" style="margin-top:16px"><div class="card-head"><h3>App information</h3></div><div class="row between"><span>Version</span><span class="tag">1.7.0-dev.B</span></div><div class="divider"></div><div class="row between"><span>Cloud synchronization</span><span class="tag">Optional • Private</span></div><div class="divider"></div><div class="row between"><span>Personal data</span><span class="tag">Local + optional cloud</span></div><div class="divider"></div><div class="row between"><span>Backend / paid APIs</span><span class="tag">Free Spark only</span></div><div class="divider"></div><div class="micro">FORGE uses metric units and includes built-in reference food/exercise data. The interface and workout generator use no external services.</div></div>`}
+<div class="card" style="margin-top:16px"><div class="card-head"><h3>App information</h3></div><div class="row between"><span>Version</span><span class="tag">1.7.0-dev.C</span></div><div class="divider"></div><div class="row between"><span>Cloud synchronization</span><span class="tag">Optional • Private</span></div><div class="divider"></div><div class="row between"><span>Personal data</span><span class="tag">Local + optional cloud</span></div><div class="divider"></div><div class="row between"><span>Backend / paid APIs</span><span class="tag">Free Spark only</span></div><div class="divider"></div><div class="micro">FORGE uses metric units and includes built-in reference food/exercise data. The interface and workout generator use no external services.</div></div>`}
 const pages={athlete:athletePage,ascension:ascensionPage,home:homePage,workout:workoutPage,programs:programsPage,exercises:exercisesPage,progress:progressPage,analytics:analyticsPage,nutrition:nutritionPage,cardio:cardioPage,sleep:sleepPage,settings:settingsPage};
 /* Forms and editor dialogs */
 function dialog(title,intro,fields,formName,submit='Save',wide=false){showModal(`<h2>${e(title)}</h2><p class="modal-intro">${e(intro)}</p><form data-form="${formName}">${fields}${formButtons(submit)}</form>`,wide)}
@@ -894,7 +903,7 @@ function validateBackup(doc){
   check(doc?.app==='FORGE'&&doc.schemaVersion===1&&object(doc.data)&&doc.data.schemaVersion===1,'expected FORGE v1');
   const st=doc.data,defaults=defaultState();
   if(Object.hasOwn(st,'progressionFacts'))
-    check(rows(st.progressionFacts,'progression').every(Ascension.validFact),'progression entry');
+    check(rows(st.progressionFacts,'progression').every(RewardQuests.validate),'progression entry');
   for(const key of backupArrays)rows(st[key],key,['favorites','foodFavorites'].includes(key)?null:'id');
   check(object(st.settings)&&(!Object.hasOwn(st.settings,'targets')||object(st.settings.targets)),'settings');
   for(const key of ['gymEquipment','homeEquipment'])rows(st.settings[key],key,null);

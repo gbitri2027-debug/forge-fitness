@@ -14,7 +14,7 @@ function harness(){
     FormData:class{constructor(form){this.entries=()=>Object.entries(form.data)}},confirm:()=>true
   });
   const run=script=>vm.runInContext(script,context);
-  for(const name of ['progression.js','athlete-db.js','athlete.js','athlete-ui.js','progression-ui.js','nutrition-core.js','nutrition-ui.js','app.js'])
+  for(const name of ['progression.js','athlete-db.js','athlete.js','athlete-ui.js','rewards-db.js','rewards.js','rewards-calendar.js','rewards-quests.js','rewards-ui.js','progression-ui.js','nutrition-core.js','nutrition-ui.js','app.js'])
     run(source(name).replace('window.FORGE_HOST.ready=init();',''));
   const transactions=[];
   context.mockDB={transaction(){
@@ -490,4 +490,25 @@ test('custom form saves a valid template and protects historical units on later 
   assert.equal(host.getState().exercises.length,1);
   assert.equal(run("sessionToActive(newSessionExercise('db-bench')).apUnit"),'pair');
   assert.equal(run("loggedUnit({exerciseId:'db-bench'},exercise('db-bench'))"),'total');
+});
+test('Stage C backup validation accepts previous data, preserves campaign, rejects corrupt quests and aborts atomically',async()=>{
+  const {run,host,transactions}=harness();
+  run(`initializeProgression(state);
+    state.progressionFacts.push(Ascension.fact(uid(),'quest',Date.now(),{action:'create',spec:{metric:'manual',link:'',unit:'laps',target:3,starting:0,name:'Pool',description:'',due:''}}));
+    const backupC={app:'FORGE',schemaVersion:1,data:JSON.parse(JSON.stringify(state))};`);
+  assert.deepEqual(structuredClone(run('validateBackup(backupC)')),host.getState());
+  assert.throws(()=>run('backupC.data.progressionFacts[1].spec.target=-5;validateBackup(backupC)'),/progression/);
+  const before=host.getState(),write=run("replaceLocal(defaultState())");
+  assert.equal(transactions[0].writes.state.progressionFacts[0].campaign.version,1);
+  transactions[0].abort();await assert.rejects(write);assert.deepEqual(host.getState(),before);
+});
+test('failed local writes never deliver celebrations and successful writes deliver a single batch',async()=>{
+  const {run,context,transactions,host}=harness();const batches=[];
+  context.window.FORGE_REWARDS={onBatch:x=>batches.push(x)};
+  run(`initializeProgression(state);
+    update(s=>s.sleepRecords.push({id:'s',date:Ascension.dateOf(Date.now()),durationHours:7,quality:4}),false)`);
+  assert.equal(batches.length,0);transactions[0].oncomplete();await host.durable();
+  assert.equal(batches.length,1);
+  run('update(s=>s.sleepRecords.push({id:"s2",date:day(),durationHours:7,quality:4}),false)');
+  transactions[1].abort();await assert.rejects(host.durable());assert.equal(batches.length,1);
 });

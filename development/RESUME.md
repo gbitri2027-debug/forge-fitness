@@ -1,4 +1,4 @@
-# Resume ASCENSION · C2
+# Resume ASCENSION · C3
 Use forge-v1.7. Read PROGRESS.md, DECISIONS.md and TEST_RESULTS.md. Production is v1.6.0. No merge, deployment or Stage D.
-Add adaptive Rome calendar, objective slots, permanent medals and 13 simulations. 89 Node tests passed and 13 profiles completed 157 weeks. Application wiring, previews and device checks pending.
-Next · Implement quest history, event queues and integration with data saves. Reproduce with node --test *test.* on Node 24, using synthetic data only.
+Integrate versioned activation, personal quests and durable local event batches. 95 Node tests passed including all ten automatic quest types, manual isolation, merge convergence, atomic aborts and event suppression. Real device and cloud tests remain open. No live writes.
+Next · Build the collection, mission and quest interfaces and static preview. Reproduce with node --test *test.* on Node 24, using synthetic data only.

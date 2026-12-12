@@ -40,3 +40,6 @@ Read canonical Stage A and B records, then credit eligible awards through the sa
 
 ## C2
 Use sparse plan snapshots, week boundaries and source evidence to generate objectives rather than storing thousands of missions. Protected expiration costs zero. Initial reward amounts meet the progression target without additional tuning.
+
+## C3
+Use progressionFacts for immutable quest commands, activation, substitutions and sparse period baselines. Rebuild XP and AP from canonical evidence. Calendar event dates carry day precision and local batches carry actual commit-flow timestamps. The app only queues differences after a successful local write. Restores, sync and starts have no delivery path. Earlier stages keep the same storage format.

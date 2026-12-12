@@ -76,7 +76,7 @@ function athleteProjection(xp=progression()){
 const apSigned=n=>(n>0?'+':'')+xpNumber(n);
 const apList=values=>AthleteDB.stats.filter(k=>values[k]).map(k=>k+' '+apSigned(values[k])).join(' · ')||'No AP';
 function athleteSummary(xp){
-  const r=athleteProjection(xp);
+  const r=rewardProjection().athlete;
   return `<button class="ap-link" data-action="nav" data-page="athlete"><span>Athlete · ${r.archetype}</span><span>${r.lowest>=40?r.hybrid:'Lowest score '+r.lowest} ›</span></button>`;
 }
 function athleteRadar(r){
@@ -183,7 +183,7 @@ function exerciseAP(x){
     ${rows.map(h=>`<p>${h.date} · ${apList(h.earned)}</p>`).join('')||'<p>No credited sets yet.</p>'}</section>`;
 }
 function completionSummary(id,before){
-  const xp=progression(),after=athleteProjection(xp);
+  const {xp,athlete:after}=rewardProjection();
   const rows=after.history.filter(h=>h.source===id);
   const credit=xp.history.filter(h=>h.id===id||h.id.startsWith(id+' / ')).reduce((sum,h)=>sum+h.delta,0);
   view.apReceipt={id,credit,rows};

@@ -16,7 +16,7 @@ function xpMeter(r,rank=false){
   return meter(title,r.balance-from,to-from,xpNumber(to-r.balance)+' XP left');
 }
 function progressionCard(){
-  const r=progression();
+  const r=rewardProjection().xp;
   return `<section class="card xp-summary">
     <div><b>${Ascension.config.ranks[r.rank][0]} · Level ${r.level}</b>
     <div class="micro">${xpNumber(r.balance)} XP · ${xpMultiplier(r)} · ${r.status}</div></div>
@@ -35,7 +35,7 @@ function xpRows(r){
     ${top>size?action('xp-page','Older','btn small','data-id="'+(offset+size)+'"'):''}</div></section>`;
 }
 function ascensionPage(){
-  const r=progression(),A=Ascension,c=A.config,R=c.ranks,m=r.migration;
+  const r=rewardProjection().xp,A=Ascension,c=A.config,R=c.ranks,m=r.migration;
   const prev=c.boosts.findLast(([n])=>r.weeks>=n)[0];
   const stat=(name,value)=>`<div><div class="micro">${name}</div><b>${value}</b></div>`;
   const plan=r.days.map(i=>['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][i]).join(' · ');

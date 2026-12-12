@@ -98,3 +98,55 @@ test('high adherence and rank adapt difficulty, weekly limit survives bonus stac
   assert.ok(r.xp.capped>0&&r.xp.weekly.every(x=>x.earned<=1400));
   assert.equal(r.xp.history.filter(x=>x.type==='monthly').length,r.medals.length);
 });
+const Q=require('./rewards-quests.js');
+const spec=(metric,link='',target=1)=>({name:'Test',description:'Fixture',metric,link,target,unit:Q.metrics[metric][1],due:'',starting:0});
+function add(s,i,id,action,data={}){s.progressionFacts.push(entry('quest',i,{action,...data},id))}
+test('ten automatic quest metrics, stable history and manual isolation',()=>{
+  const s=activate(build('Balanced',32));session(s,2,['pullup']);
+  const before=project(s,224);
+  const links={reps:'db-bench',weight:'db-bench',attribute:'STR'};
+  for(const metric of Object.keys(Q.metrics))add(s,0,metric,'create',{spec:spec(metric,links[metric])});
+  const result=project(s,224),quests=Q.quests(result);
+  assert.deepEqual(result.xp,before.xp);assert.deepEqual(result.athlete,before.athlete);
+  assert.equal(quests.length,11);
+  for(const q of quests)assert.equal(!!q.completed,!q.manual,q.metric);
+  add(s,4,'step','manual',{quest:'manual',value:1});
+  add(s,5,'change','edit',{quest:'manual',spec:{...spec('manual'),name:'Rename'}});
+  add(s,6,'hide','archive',{quest:'manual'});
+  const manual=Q.quests(project(s,224)).find(x=>x.manual);
+  assert.ok(manual.archived);assert.equal(manual.name,'Rename');assert.equal(manual.completed,date(4));
+  add(s,7,'unhide','resume',{quest:'manual'});assert.equal(Q.quests(project(s,224)).find(x=>x.manual).status,'Complete');
+  add(s,8,'gone','delete',{quest:'manual'});const last=project(s,224);
+  assert.equal(Q.quests(last).length,10);assert.deepEqual(last.xp,before.xp);
+});
+test('quest validation rejects invalid score and manual data, assisted movements never count as unassisted',()=>{
+  const s=activate(state());session(s,1,['assisted-pullup']);
+  add(s,0,'pull','create',{spec:spec('pullup')});
+  assert.equal(Q.quests(project(s,3))[0].completed,null);
+  assert.equal(Q.validSpec(spec('attribute','MOB',101)),false);
+  assert.equal(Q.validate(entry('quest',0,{action:'manual',quest:'x',value:Infinity})),false);
+});
+test('event batches are unique, deterministic and silent on boot, migration or identical deliveries',()=>{
+  const s=activate(state()),before=project(s,0);
+  session(s,0,['db-bench','hip-flexor']);
+  const after=project(s,0),now=Date.parse(date(0)+'T13:00Z'),queue=Q.changes(before,after,now);
+  assert.equal(queue.length,new Set(queue.map(x=>x.id)).size);
+  for(const kind of ['workout-complete','xp-earned','ap-earned','secret','achievement','daily'])
+    assert.ok(queue.some(x=>x.type===kind),kind);
+  assert.ok(queue.every(x=>x.presentation==='queued'&&x.priority>0));
+  assert.deepEqual(Q.changes(null,after,now),[]);
+  assert.deepEqual(Q.changes(after,project(s,0),now),[]);
+  assert.deepEqual(Q.changes(before,after,now+86400000),[]);
+});
+test('concurrent clients converge on one calendar and independent quest edits',()=>{
+  const core=require('./sync-core.mjs');
+  const a=activate(state()),b=structuredClone(a);session(a,0,['db-bench']);cardio(b,0);
+  add(a,0,'personal','create',{spec:spec('manual')});add(b,1,'edit','manual',{quest:'personal',value:2});
+  const docs=x=>[...core.flatten(x).values()].map(row=>({...row,rev:1,deleted:false}));
+  const left=core.makeInitialMerge(a,docs(b),()=>assert.fail()).merged;
+  const right=core.makeInitialMerge(b,docs(a),()=>assert.fail()).merged;
+  core.applyRecords(left,docs(b));core.applyRecords(left,docs(b));
+  const l=project(left,9),r=project(right,9);
+  assert.deepEqual(l.xp,r.xp);assert.deepEqual(l.objectives,r.objectives);
+  assert.deepEqual(Q.quests(l),Q.quests(r));assert.equal(Q.quests(l)[0].current,2);
+});
