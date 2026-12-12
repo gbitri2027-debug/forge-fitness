@@ -146,6 +146,11 @@ function replay(s,lookup,today,projection=0){
   let balance=0,lifetime=0,peak=0,weeks=0,idle=0,earned=0,low=0,protectedNow=false;
   let days=start?.days||[],due=0,done=0,frozen=false,ratio=null,bonus=0,base=0,capped=0;
   const protectedDates=[],history=[],changes=[],weekly=[],window=[],migration={count:0,xp:0,competitive:0};
+  const credited=new Set();
+  function award(date,a){
+    if(credited.has(a.id))return;
+    credited.add(a.id);post(date,'reward/'+a.id,a.type,a.id,a.reward);
+  }
   function post(date,slot,type,id,raw,extra=0){
     const before=balance,amount=raw+extra;
     const delta=amount<0?Math.max(-balance,amount):Math.min(amount,config.weekly-earned,levels[100]+config.buffer-balance);
@@ -157,10 +162,15 @@ function replay(s,lookup,today,projection=0){
     balance+=delta;peak=Math.max(peak,balance);
     const event={key:date+'/'+slot,date,type,id,raw,extra,delta,balance};
     history.push(event);
-    if(rank(before)!==rank(balance))changes.push({...event,from:rank(before),to:rank(balance)});
+    if(rank(before)!==rank(balance)){
+      const change={...event,from:rank(before),to:rank(balance)};
+      changes.push(change);
+      if(projection?.onRank)for(const row of projection.onRank(change))award(date,row);
+    }
   }
   let earliest=origin;
   for(const key of buckets.keys())earliest=Math.min(earliest,number(key));
+  for(const date of projection?.ledger?.keys()||[])earliest=Math.min(earliest,number(date));
   for(let n=earliest;n<=until;n++){
     const date=day(n),wd=weekday(n),live=n>=origin,closed=n<until;
     if(!wd){
@@ -177,6 +187,7 @@ function replay(s,lookup,today,projection=0){
       const raw=config.rewards[type];
       post(date,slot,type,id,raw,active?Math.round(raw*(boost(weeks)-100)/100):0);
     }
+    for(const row of projection?.ledger?.get(date)||[])award(date,row);
     if(!live)continue;
     if(trained)idle=0;
     if(protectedNow){frozen=true;protectedDates.push(date)}
@@ -209,7 +220,7 @@ function replay(s,lookup,today,projection=0){
       }
     }
     if(wd===6){
-      if(projection&&done&&!frozen)post(date,'projection','Stage C estimate','simulation only',projection);
+      if(typeof projection==='number'&&projection&&done&&!frozen)post(date,'projection','Stage C estimate','simulation only',projection);
       const adherence=due?Math.min(100,100*done/due):null;
       weekly.push({date,earned,weeks,adherence,frozen,balance,rolling:ratio,due,done:Math.min(done,due)});
       if(!frozen&&due)weeks=Math.max(0,weeks+band(config.adherence,adherence));

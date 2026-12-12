@@ -26,3 +26,5 @@ B4 · 74 Node tests passed. Static synthetic preview generated and 12 internal l
 - HTML preview uses a synthetic 52-week fixture and the real view functions. Verified 12 internal links against seven section targets. Static snapshot only. No successful live browser, real iPhone PWA, authenticated Firestore or live rules checks. Before any release, run the isolated Stage A device and cloud gates plus paired-unit entry, custom edit, offline replay, recovery and responsive profile navigation.
 
 B5 · 78 Node tests passed in all three zones. Both simulations matched expected output. Profile snapshot verified structurally. Browser rendering, live cloud access and physical-device verification remain open for Stage E.
+
+C1 · 83 Node tests passed including all 78 prior checks. App integration and live validation pending.
