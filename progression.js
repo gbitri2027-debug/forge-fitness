@@ -91,7 +91,8 @@ function sources(s,lookup,today){
   for(const w of workouts){
     const date=dateOf(w.finishedAt),counts=new Map(),marks=new Map();
     for(const x of w.exercises){
-      const ex=lookup(x.exerciseId);
+      const current=lookup(x.exerciseId),snapshot=x.apProfile||current?.legacyAP;
+      const ex=snapshot?{id:x.exerciseId,kind:snapshot.kind,track:snapshot.track}:current;
       if(!ex||!['strength','calisthenics','mobility','power','agility','cardio'].includes(ex.kind))continue;
       for(const set of x.sets){
         if(!set.complete||set.skipped||set.warmup||set.warmUp||set.type==='warmup')continue;

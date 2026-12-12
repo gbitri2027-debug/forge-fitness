@@ -25,3 +25,6 @@ Extend the original array without changing any existing IDs or image keys. The f
 
 ## B2
 Reuse Stage A calendar, protected dates, closed-week results and conflict deduplication. No XP values changed. See ATHLETE.md for formulas and balancing. Apex Hybrid week 150 and Perfect Hybrid week 202 for the varied profile.
+
+## B3
+New installs stamp start.apVersion=1. Existing starts gain an athlete activation fact, leaving original records intact. Earliest valid activation applies across devices. Older work earns AP without retroactive decay or invented DIS. Scoring snapshots reside on new custom workout items. On first custom edit legacyAP freezes the earlier template for older unversioned items. Revisions alone cannot rewrite old AP or XP. Missing deleted custom definitions without a snapshot are unscored. Standard backups and sync already include these fields. No new cloud collection or additional rule beyond Stage A.

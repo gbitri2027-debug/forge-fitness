@@ -8,7 +8,7 @@ const shell=[
   './assets/icon-192.png','./assets/icon-512.png','./sync-core.mjs',
   './nutrition-scanners.mjs','./nutrition-recognition.mjs',
   ...['styles.css','forge-ui.css','firebase-config.js','nutrition-core.js',
-      'nutrition-ui.js','progression.js','athlete-db.js','progression-ui.js','app.js','sync-client.mjs','forge-ui.js'].map(file=>'./'+file+'?v='+VERSION)
+      'nutrition-ui.js','progression.js','athlete-db.js','athlete.js','athlete-ui.js','progression-ui.js','app.js','sync-client.mjs','forge-ui.js'].map(file=>'./'+file+'?v='+VERSION)
 ].map(path=>new URL(path,scope).href);
 
 self.addEventListener('install',event=>{

@@ -14,7 +14,7 @@ function harness(){
     FormData:class{constructor(form){this.entries=()=>Object.entries(form.data)}},confirm:()=>true
   });
   const run=script=>vm.runInContext(script,context);
-  for(const name of ['progression.js','athlete-db.js','progression-ui.js','nutrition-core.js','nutrition-ui.js','app.js'])
+  for(const name of ['progression.js','athlete-db.js','athlete.js','athlete-ui.js','progression-ui.js','nutrition-core.js','nutrition-ui.js','app.js'])
     run(source(name).replace('window.FORGE_HOST.ready=init();',''));
   const transactions=[];
   context.mockDB={transaction(){
@@ -389,4 +389,49 @@ test('rank UI renders history, saves protection and supports ending it after tod
   transactions[1].oncomplete();await host.durable();
   assert.doesNotMatch(nodes['#app'].innerHTML,/End after today/);
   assert.equal(host.getState().progressionFacts.at(-1).type,'end');
+});
+test('Stage B upgrades Stage A once, without rewriting historical XP, facts or workout rows',()=>{
+  const {run,host}=harness();
+  run(`state.progressionFacts=[Ascension.fact(uid(),'start',Date.parse('2025-01-06T10:00Z'),{days:[0,1]})];
+    state.workouts=[{id:'old',finishedAt:'2025-01-10T12:00Z',exercises:[{exerciseId:'pushup',sets:[1,2].map(()=>({complete:true,reps:9}))}]}];
+    const beforeXP=progression().history;`);
+  const previous=host.getState();
+  assert.equal(run('initializeProgression(state)'),true);
+  assert.equal(run('initializeProgression(state)'),false);
+  assert.deepEqual(host.getState().workouts,previous.workouts);
+  assert.deepEqual(host.getState().progressionFacts[0],previous.progressionFacts[0]);
+  assert.deepEqual(run('progression().history'),run('beforeXP'));
+  const r=run('Athlete.replay(state,exercise,Ascension.dateOf(Date.now()))');
+  assert.equal(r.active.STR,r.migration.STR);assert.ok(r.active.STR>0);assert.equal(r.active.DIS,0);
+});
+test('custom profile revisions round trip, keep historical classification and reject malformed AP',()=>{
+  const {run}=harness();
+  run(`initializeProgression(state);
+    const custom={id:'mine',name:'Custom',kind:'strength',primary:'Chest',equipment:'Dumbbells',track:'weight',custom:true,difficulty:'Beginner'};
+    state.exercises.push(custom);
+    const work={name:'A',id:'w',startedAt:now(),finishedAt:now(),durationSec:600,exercises:[sessionToActive(newSessionExercise('mine'))]};
+    work.exercises[0].sets.forEach(x=>{x.complete=true;x.weight=12});
+    state.workouts.push(work);
+    const totals=()=>Athlete.replay(state,exercise,Ascension.dateOf(Date.now())).active;
+    const original=totals();
+    const revised={...custom,kind:'power'};
+    classifyCustom(revised,{apSTR:'0',apEND:'0',apPWR:'100',apMOB:'0',apAGI:'0',convention:'pair',side:'bilateral'},custom);
+    Object.assign(custom,revised);
+    exerciseDialog('mine');`);
+  assert.match(run('modal.html'),/apPWR/);assert.match(run('modal.html'),/Per dumbbell/);
+  assert.deepEqual(run('totals()'),run('original'));
+  run(`const next=structuredClone(work);next.id='w2';freezeProfiles(next);state.workouts.push(next);
+    custom.ap.vector=[10,20,60,0,10];
+    const doc=JSON.parse(JSON.stringify({app:'FORGE',schemaVersion:1,data:state}));
+    const restored=validateBackup(doc)`);
+  assert.ok(run('totals().PWR')>0);
+  assert.deepEqual(run('restored.workouts[1].exercises[0].apProfile.vector'),run('[0,0,100,0,0]'));
+  assert.throws(()=>run('doc.data.workouts[1].exercises[0].apProfile.vector[0]=85;validateBackup(doc)'),/scoring profile/);
+});
+test('Stage B anchor and records roll back together on interrupted import',async()=>{
+  const {run,host,transactions}=harness();
+  const before=host.getState(),promise=run('replaceLocal(defaultState())');
+  assert.equal(transactions[0].writes.state.progressionFacts[0].apVersion,1);
+  transactions[0].abort();await assert.rejects(promise);
+  assert.deepEqual(host.getState(),before);
 });

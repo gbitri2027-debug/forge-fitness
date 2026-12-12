@@ -21,7 +21,7 @@ const avg=(arr)=>arr.length?sum(arr)/arr.length:0;
 const label=(s)=>String(s||'').replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
 const cap=(s)=>String(s||'').charAt(0).toUpperCase()+String(s||'').slice(1);
 const limit=(s,n=70)=>String(s||'').length>n?String(s).slice(0,n-1)+'…':String(s||'');
-const EXERCISES=[...AthleteDB.drills,
+const EXERCISES=[
 ['barbell-bench','Barbell Bench Press','Chest','Triceps, Shoulders','Barbell','strength','weight','Compound horizontal press','Intermediate'],
 ['db-bench','Dumbbell Bench Press','Chest','Triceps, Shoulders','Dumbbells','strength','weight','Controlled horizontal press','Beginner'],
 ['incline-db','Incline Dumbbell Press','Chest','Shoulders, Triceps','Dumbbells','strength','weight','Incline chest press','Beginner'],
@@ -71,7 +71,7 @@ const EXERCISES=[...AthleteDB.drills,
 ['ankle','Knee-to-Wall Ankle Mobilization','Mobility','Calves, Ankles','Bodyweight','mobility','bodyweight','Keep heel grounded','Beginner'],
 ['wall-handstand','Wall Handstand Hold','Shoulders','Core','Wall','calisthenics','time','Only progress when ready; use safe setup','Advanced'],
 ['negative-pull','Negative Pull-Up','Back','Biceps','Pull-Up Bar','calisthenics','bodyweight','Controlled lowering','Intermediate']
-].map(([id,name,primary,secondary,equipment,kind,track,instructions,difficulty])=>({id,name,primary,secondary:secondary==='—'?'':secondary,equipment,kind,track,instructions,difficulty,custom:false}));
+,...AthleteDB.drills].map(([id,name,primary,secondary,equipment,kind,track,instructions,difficulty])=>({id,name,primary,secondary:secondary==='—'?'':secondary,equipment,kind,track,instructions,difficulty,custom:false}));
 const EQUIPMENT=['Box','Jump Rope','Agility Ladder','Bodyweight','Dumbbells','Barbell','Bench','Cable Machine','Pull-Up Bar','Dip Bars','Leg Press','Leg Curl Machine','Wall','Resistance Bands','Kettlebell'];
 const FOODS=[
 ['chicken','Chicken Breast, Cooked',165,31,3.6,0,'g',120],['egg','Whole Egg',143,12.6,9.5,.7,'g',55],['rice','White Rice, Cooked',130,2.7,.3,28.2,'g',150],['pasta','Pasta, Cooked',158,5.8,.9,30.9,'g',150],['oats','Rolled Oats, Dry',389,16.9,6.9,66.3,'g',50],['banana','Banana',89,1.1,.3,22.8,'g',120],['apple','Apple',52,.3,.2,13.8,'g',170],['potato','Potato, Boiled',87,1.9,.1,20.1,'g',180],['sweetpotato','Sweet Potato, Cooked',90,2,.2,20.7,'g',150],['salmon','Salmon, Cooked',206,22.1,12.4,0,'g',150],['tuna','Tuna, Canned in Water',116,25.5,.8,0,'g',100],['beef','Lean Beef, Cooked',217,26,12,0,'g',150],['turkey','Turkey Breast, Cooked',135,29,1.6,0,'g',120],['yogurt','Greek Yogurt, Plain Nonfat',59,10.3,.4,3.6,'g',170],['milk','Milk, Whole',61,3.2,3.3,4.8,'ml',250],['skim','Milk, Skim',34,3.4,.1,5,'ml',250],['cheese','Feta Cheese',264,14.2,21.3,4.1,'g',40],['bread','White Bread',265,9,3.2,49,'g',60],['wholebread','Whole Wheat Bread',247,13,4.2,41,'g',60],['peanut','Peanut Butter',588,25,50,20,'g',20],['almond','Almonds',579,21.2,49.9,21.6,'g',30],['olive','Olive Oil',884,0,100,0,'g',10],['butter','Butter',717,.9,81.1,.1,'g',10],['avocado','Avocado',160,2,14.7,8.5,'g',80],['broccoli','Broccoli',35,2.4,.4,7.2,'g',100],['spinach','Spinach, Raw',23,2.9,.4,3.6,'g',100],['tomato','Tomato',18,.9,.2,3.9,'g',100],['cucumber','Cucumber',15,.7,.1,3.6,'g',100],['lentils','Lentils, Cooked',116,9,.4,20.1,'g',150],['beans','Kidney Beans, Cooked',127,8.7,.5,22.8,'g',150],['whey','Whey Protein Powder (Typical)',400,80,6,8,'g',30],['honey','Honey',304,.3,0,82.4,'g',15],['orange','Orange',47,.9,.1,11.8,'g',130],['strawberry','Strawberries',32,.7,.3,7.7,'g',150],['darkchoc','Dark Chocolate 70–85%',598,7.8,42.6,45.9,'g',20],['cottage','Cottage Cheese, Low-Fat',82,11.1,2.3,3.4,'g',150],['quinoa','Quinoa, Cooked',120,4.4,1.9,21.3,'g',150],['pork','Pork Tenderloin, Cooked',143,26.2,3.5,0,'g',150],['water','Water',0,0,0,0,'ml',250],['coffee','Black Coffee',1,0,0,0,'ml',200]
@@ -157,8 +157,12 @@ function initializeProgression(s){
   s.progressionFacts??=[];
   if(!Array.isArray(s.progressionFacts)||!s.progressionFacts.every(Ascension.validFact))
     throw Error('Invalid progression data');
-  if(s.progressionFacts.some(f=>f.type==='start'))return false;
-  s.progressionFacts.push(Ascension.fact(uid(),'start',Date.now(),{days:Ascension.schedule(s)}));
+  checkProfiles(s);
+  if(!s.progressionFacts.some(f=>f.type==='start'))
+    s.progressionFacts.push(Ascension.fact(uid(),'start',Date.now(),{days:Ascension.schedule(s),apVersion:1}));
+  else if(!s.progressionFacts.some(f=>f.type==='athlete'||(f.type==='start'&&f.apVersion===1)))
+    s.progressionFacts.push(Ascension.fact(uid(),'athlete',Date.now()));
+  else return false;
   return true;
 }
 function update(fn,rerender=true){
@@ -468,6 +472,7 @@ function exerciseLog(x,i){
     <div class="row between"><span class="metric-label">${String(i+1).padStart(2,'0')} / ${e(ex.primary)} · ${e(ex.kind)}</span>
       ${action('exercise-details',exerciseIllustrations[ex.id]?'Illustration & details':'Details','btn small text-link',`data-id="${e(ex.id)}"`)}</div>
     <h2>${e(ex.name)}</h2>
+    ${ex.track==='weight'?'<div class="micro">'+e(apUnits[(x.apProfile||ex.ap||AthleteDB.defaultProfile(ex))?.convention]||'Total kg')+'</div>':''}
     <div class="log-grid log-labels ${fields.length===1?'one-value':''}" aria-hidden="true"><span>Set</span><span>Previous</span>${fields.map(key=>`<span>${setLabels[key]}</span>`).join('')}<span>Done</span></div>
     <div class="log-rows">${x.sets.map((set,index)=>setRow(x,set,index,prev[index])).join('')}</div>
     <div class="log-footer">${action('set-add','+ Set','btn small',target)}
@@ -488,12 +493,14 @@ function setRow(x,set,index,prev){
   };
   return `<div class="set-block ${set.complete?'done':set.skipped?'skipped':''}">
     <div class="log-grid ${fields.length===1?'one-value':''}">
-      ${action('set-options',n+' ˅','set-index',`aria-label="Set ${n} effort and options" aria-expanded="false"`)}
+      ${action('set-options',(set.warmup?'W':n)+' ˅','set-index',`aria-label="Set ${n} effort and options" aria-expanded="false"`)}
       ${prev?action('copy-set',prior,'copy-set',attrs+` aria-label="Use previous set ${n}, ${prior}"`):'<span class="micro">—</span>'}
       ${fields.map(input).join('')}
       ${action('set-done',set.skipped?'–':set.complete?'✓':'○','complete-set',attrs+` aria-pressed="${set.complete}" aria-label="Complete set ${n}"`)}
     </div>
     <div class="set-tools hide"><label>RPE${input('rpe')}</label><label>RIR${input('rir')}</label>
+      ${exercise(x.exerciseId).track==='bodyweight'?'<label>Extra kg'+input('weight')+'</label>':''}
+      ${action('ap-warmup',set.warmup?'Warm-up ✓':'Warm-up','btn small',attrs+' aria-pressed="'+!!set.warmup+'"')}
       ${action('set-skip',set.skipped?'Restore':'Skip','btn small',attrs)}${action('set-remove','Remove','btn small danger',attrs)}</div>
   </div>`;
 }
@@ -616,7 +623,7 @@ function programDialog(id){const p=state.programs.find(x=>x.id===id);dialog(p?'E
 function sessionDialog(programId,sessionId){const p=state.programs.find(x=>x.id===programId),ss=p?.sessions.find(x=>x.id===sessionId);if(!p)return;const s=ss||{id:'',name:`Session ${p.sessions.length+1}`,weekday:p.sessions.length%7,exercises:[]};const xs=s.exercises.map((x,i)=>`<div class="session-block" data-edit-row="${e(x.uid)}"><div class="row between"><b>${e(exercise(x.exerciseId).name)}</b>${action('session-ex-remove','×','tiny-btn',`data-program="${e(p.id)}" data-session="${e(s.id)}" data-ex="${e(x.uid)}"`)}</div><div class="form-grid" style="grid-template-columns:repeat(3,1fr);margin-top:11px">${field('count-'+e(x.uid),'Sets',x.sets,'number','min="1" max="12"')}${field('reps-'+e(x.uid),exercise(x.exerciseId).track==='time'?'Seconds':'Target reps',x.reps,'number','min="1" max="300"')}${field('rest-'+e(x.uid),'Rest seconds',x.rest,'number','min="0" max="600"')}</div><div class="micro" style="margin-top:6px">${e(exercise(x.exerciseId).primary)} · ${e(exercise(x.exerciseId).equipment)}</div></div>`).join('');dialog(ss?'Edit workout session':'Add training session','Adjust session details and set targets. Use Add Exercise to expand your routine.',`<input name="programId" type="hidden" value="${e(p.id)}"><input name="sessionId" type="hidden" value="${e(s.id)}">${field('name','Session name',s.name,'text','required maxlength="90"')}${selectField('weekday','Scheduled day',[['0','Monday'],['1','Tuesday'],['2','Wednesday'],['3','Thursday'],['4','Friday'],['5','Saturday'],['6','Sunday']],s.weekday)}<div class="section-header"><h3>Exercises (${s.exercises.length})</h3>${action('session-ex-pick','+ Add Exercise','btn small',`data-program="${e(p.id)}" data-session="${e(s.id)}"`)}</div>${xs||empty('◇','No exercises','Add an exercise from the built-in library.')}`,'session-save','Save session',true)}
 function pickExercise(context,programId='',sessionId=''){const items=allExercises().filter(x=>context!=='session'||true);showModal(`<h2>Choose an exercise</h2><p class="modal-intro">Tap an exercise to add it. All available exercises are listed.</p><div class="field" style="margin-bottom:10px"><label for="picker-search">Search the library</label><input id="picker-search" placeholder="Start typing to search…" autofocus></div><div id="picker-list" class="item-scroll">${pickerItems(items,context,programId,sessionId)}</div><div class="modal-actions">${action('close-modal','Done','btn')}</div>`,true)}
 function pickerItems(items,context,programId,sessionId){return items.map(x=>`<div class="list-item picker-result" data-label="${e((x.name+' '+x.primary).toLowerCase())}"><div><b>${e(x.name)}</b><div class="micro">${e(x.primary)} · ${e(x.equipment)} · ${e(x.kind)}</div></div>${action('picker-add','+ Add','btn small primary',`data-context="${context}" data-exercise="${e(x.id)}" data-program="${e(programId)}" data-session="${e(sessionId)}"`)}</div>`).join('')}
-function exerciseDialog(id){const x=state.exercises.find(x=>x.id===id);dialog(x?'Edit custom exercise':'Create custom exercise','A custom entry will appear alongside the built-in exercise library.',`<input name="id" type="hidden" value="${e(id||'')}"><div class="form-grid">${field('name','Exercise name',x?.name||'','text','required maxlength="90"')}${selectField('primary','Primary muscle',['Chest','Back','Shoulders','Biceps','Triceps','Quads','Hamstrings','Glutes','Calves','Core','Mobility','Other'],x?.primary||'Chest')}${field('secondary','Secondary muscles',x?.secondary||'')}${selectField('equipment','Equipment',EQUIPMENT,x?.equipment||'Bodyweight')}${selectField('kind','Training type',[['strength','Strength'],['calisthenics','Calisthenics'],['mobility','Mobility'],['power','Power'],['agility','Agility']],x?.kind||'strength')}${selectField('track','Track as',[['weight','Weight + reps'],['bodyweight','Bodyweight reps'],['assisted','Assisted reps'],['time','Timed holds']],x?.track||'weight')}${selectField('difficulty','Difficulty',['Beginner','Intermediate','Advanced'],x?.difficulty||'Beginner')}</div>${textareaField('instructions','Technique instructions',x?.instructions||'')}${x?`<div style="margin-top:10px">${action('exercise-delete','Delete exercise','btn small danger',`data-id="${e(id)}"`)}</div>`:''}`,'exercise-save',x?'Update exercise':'Create exercise')}
+function exerciseDialog(id){const x=state.exercises.find(x=>x.id===id);dialog(x?'Edit custom exercise':'Create custom exercise','A custom entry will appear alongside the built-in exercise library.',`<input name="id" type="hidden" value="${e(id||'')}"><div class="form-grid">${field('name','Exercise name',x?.name||'','text','required maxlength="90"')}${selectField('primary','Primary muscle',['Chest','Back','Shoulders','Biceps','Triceps','Quads','Hamstrings','Glutes','Calves','Core','Mobility','Other'],x?.primary||'Chest')}${field('secondary','Secondary muscles',x?.secondary||'')}${selectField('equipment','Equipment',EQUIPMENT,x?.equipment||'Bodyweight')}${selectField('kind','Training type',[['strength','Strength'],['calisthenics','Calisthenics'],['mobility','Mobility'],['power','Power'],['agility','Agility']],x?.kind||'strength')}${selectField('track','Track as',[['weight','Weight + reps'],['bodyweight','Bodyweight reps'],['assisted','Assisted reps'],['time','Timed holds']],x?.track||'weight')}${selectField('difficulty','Difficulty',['Beginner','Intermediate','Advanced'],x?.difficulty||'Beginner')}</div>${attributeEditor(x)}${textareaField('instructions','Technique instructions',x?.instructions||'')}${x?`<div style="margin-top:10px">${action('exercise-delete','Delete exercise','btn small danger',`data-id="${e(id)}"`)}</div>`:''}`,'exercise-save',x?'Update exercise':'Create exercise')}
 
 /* Private, local-only illustrations, separate from synced workout records. */
 let exerciseIllustrations=Object.create(null),illustrationBusy=false;
@@ -712,7 +719,7 @@ function checkSet(x,set){
   return true;
 }
 function setDone(btn,skip=false){const {w,x,s}=editActiveSet(btn);if(!s)return;if(!skip&&!s.complete&&!checkSet(x,s))return;if(skip){s.skipped=!s.skipped;s.complete=false}else{s.complete=!s.complete;s.skipped=false;if(s.complete&&num(x.restSec)>0)w.restUntil=Date.now()+num(x.restSec)*1000}save();refreshSet(btn,x,s)}
-function finishWorkout(){const w=state.activeWorkout;if(!w)return;for(const x of w.exercises)for(const set of x.sets)if(set.complete&&!set.skipped&&!checkSet(x,set))return;if(!validSets(w)){if(!confirm('No completed working sets were logged. Save this workout anyway?'))return}const completed={...structuredClone(w),finishedAt:w.originalFinishedAt||now(),durationSec:w.originalDurationSec??Math.max(0,Math.round((Date.now()-new Date(w.startedAt).getTime())/1000))};delete completed.restUntil;delete completed.editOriginalId;delete completed.originalFinishedAt;delete completed.originalDurationSec;if(!confirm(`Finish "${w.name}" and save ${validSets(w)} completed sets?`))return;update(s=>{if(w.editOriginalId){let idx=s.workouts.findIndex(x=>x.id===w.editOriginalId);if(idx>=0)s.workouts[idx]=completed;else s.workouts.push(completed)}else s.workouts.push(completed);if(!w.editOriginalId&&s.settings.scheduleMode==='flex'&&s.settings.selectedProgramId===w.programId){const p=activeProgram();if(p&&p.sessions[s.settings.pointer%p.sessions.length]?.id===w.sessionId)s.settings.pointer=(s.settings.pointer+1)%p.sessions.length}s.activeWorkout=null});navigate('workout');toast('Workout saved to history. Strong work.')}
+function finishWorkout(){const w=state.activeWorkout;if(!w)return;for(const x of w.exercises)for(const set of x.sets)if(set.complete&&!set.skipped&&!checkSet(x,set))return;if(!validSets(w)){if(!confirm('No completed working sets were logged. Save this workout anyway?'))return}const completed={...structuredClone(w),finishedAt:w.originalFinishedAt||now(),durationSec:w.originalDurationSec??Math.max(0,Math.round((Date.now()-new Date(w.startedAt).getTime())/1000))};freezeProfiles(completed);delete completed.restUntil;delete completed.editOriginalId;delete completed.originalFinishedAt;delete completed.originalDurationSec;if(!confirm(`Finish "${w.name}" and save ${validSets(w)} completed sets?`))return;update(s=>{if(w.editOriginalId){let idx=s.workouts.findIndex(x=>x.id===w.editOriginalId);if(idx>=0)s.workouts[idx]=completed;else s.workouts.push(completed)}else s.workouts.push(completed);if(!w.editOriginalId&&s.settings.scheduleMode==='flex'&&s.settings.selectedProgramId===w.programId){const p=activeProgram();if(p&&p.sessions[s.settings.pointer%p.sessions.length]?.id===w.sessionId)s.settings.pointer=(s.settings.pointer+1)%p.sessions.length}s.activeWorkout=null});navigate('workout');toast('Workout saved to history. Strong work.')}
 function btnClick(ev){const b=ev.target.closest('[data-action]');if(!b)return;let a=b.dataset.action,id=b.dataset.id,programId=b.dataset.program,sessionId=b.dataset.session;const p=byId(programId,state.programs);switch(a){
 case 'xp-page':view.xpOffset=Number(id);render();break;
 case 'xp-pause':recoveryDialog();break;
@@ -738,7 +745,7 @@ case 'set-add':{
   const x=state.activeWorkout.exercises.find(item=>item.uid===b.dataset.ex);
   if(!x)break;
   const last=x.sets.at(-1)||{reps:10,weight:0,assisted:0,durationSec:30,rpe:'',rir:''};
-  const item={...last,id:uid(),complete:false,skipped:false};
+  const item={...last,id:uid(),complete:false,skipped:false,warmup:false};
   x.sets.push(item);save();
   const index=x.sets.length-1;
   b.closest('.exercise-log').querySelector('.log-rows').insertAdjacentHTML('beforeend',setRow(x,item,index,priorSets(x)[index]));
@@ -753,6 +760,13 @@ case 'set-remove':{
   updateSessionBar();break;
 }
 case 'copy-set':repeatSet(b);break;
+case 'ap-warmup':{
+  const {s}=editActiveSet(b);if(!s)break;
+  s.warmup=!s.warmup;save();
+  b.setAttribute('aria-pressed',String(s.warmup));b.textContent=s.warmup?'Warm-up ✓':'Warm-up';
+  const index=b.closest('.set-block').querySelector('.set-index');
+  index.textContent=(s.warmup?'W':index.getAttribute('aria-label').split(' ')[1])+' ˅';break;
+}
 case 'set-options':toggleTools(b,b.closest('.set-block').querySelector('.set-tools'));break;
 case 'log-tools':toggleTools(b,b.closest('.exercise-log').querySelector('.log-tools'));break;
 case 'set-done':setDone(b,false);break;case 'set-skip':setDone(b,true);break;
@@ -791,7 +805,7 @@ case 'xp-protect':recordProgression('pause',{reason:d.reason,end:d.end});break;
 case 'program-generate':{let days=requiredNumber('days',1,7),duration=requiredNumber('duration',15,180),p=generateProgram(days,duration,d.environment,d.experience);update(s=>{s.programs.push(p);if(!s.settings.selectedProgramId){s.settings.selectedProgramId=p.id;s.settings.pointer=0}});view.programId=p.id;closeModal();render();toast('Program generated. Review the sessions before starting.');break}
 case 'program-save':{let name=String(d.name||'').trim();if(!name)throw new Error('Program name is required.');if(d.id){update(s=>Object.assign(byId(d.id,s.programs),{name:name.slice(0,90),description:String(d.description||''),environment:d.environment}))}else{let p={id:uid(),name:name.slice(0,90),description:String(d.description||''),environment:d.environment,createdAt:now(),sessions:[]};update(s=>{s.programs.push(p);if(!s.settings.selectedProgramId)s.settings.selectedProgramId=p.id});view.programId=p.id}closeModal();render();break}
 case 'session-save':saveSession(form);break;
-case 'exercise-save':{let name=String(d.name||'').trim();if(!name)throw new Error('Exercise name required.');const x={id:d.id||uid(),name:name.slice(0,90),primary:d.primary,secondary:String(d.secondary||''),equipment:d.equipment,kind:d.kind,track:d.track,difficulty:d.difficulty,instructions:String(d.instructions||''),custom:true};update(s=>{if(d.id)Object.assign(byId(d.id,s.exercises),x);else s.exercises.push(x)});closeModal();render();toast('Custom exercise saved.');break}
+case 'exercise-save':{let name=String(d.name||'').trim();if(!name)throw new Error('Exercise name required.');const x={id:d.id||uid(),name:name.slice(0,90),primary:d.primary,secondary:String(d.secondary||''),equipment:d.equipment,kind:d.kind,track:d.track,difficulty:d.difficulty,instructions:String(d.instructions||''),custom:true};classifyCustom(x,d,byId(d.id,state.exercises));update(s=>{if(d.id)Object.assign(byId(d.id,s.exercises),x);else s.exercises.push(x)});closeModal();render();toast('Custom exercise saved.');break}
 case 'body-save':{const r={id:d.id||uid(),date:d.date};let supplied=0;bodyFields.forEach(k=>{if(d[k]!==''&&d[k]!=null){let v=Number(d[k]);if(!Number.isFinite(v)||v<0||v>(k==='bodyFat'?100:500))throw new Error(`Invalid ${k} measurement.`);r[k]=v;supplied++}});if(!supplied)throw new Error('Enter at least one measurement.');update(s=>{if(d.id){
   const previous=byId(d.id,s.bodyRecords);
   if(!previous)throw Error('Measurement no longer exists.');
@@ -839,7 +853,7 @@ if(item.complete && (key==='reps'||key==='durationSec') && !(val>0)){
   updateSessionBar();
 }
 save()}}
-function onChange(ev){const el=ev.target;markPreference(el);
+function onChange(ev){const el=ev.target;markPreference(el);previewDistribution(el);
 if(el.id==='foodId'){updateFoodChoice(el.form,true);return;}
 if(el.dataset.nutritionScan){void handleNutritionScan(el.dataset.nutritionScan,el);return;}
 if(el.form?.dataset.form==='nutrition-photo-save' && ['recipe','portion'].includes(el.name)){
@@ -950,6 +964,7 @@ function validateBackup(doc){
   if(st.activeCardio!=null)cardio(st.activeCardio,true);
   for(const x of st.sleepRecords)check(date(x.date)&&number(x.durationHours,0.01,24)&&number(x.quality,1,5),'sleep');
   if(Object.hasOwn(doc,'exerciseIllustrations'))cleanIllustrations(doc.exerciseIllustrations);
+  checkProfiles(st);
   return {...defaults,...st,settings:prefs};
 }
 async function handleImport(ev){

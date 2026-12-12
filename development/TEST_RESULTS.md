@@ -14,3 +14,5 @@ Run from the root with Node 24.24.0. No dependency installation.
 B1 · 53 Node tests passed including all 51 prior checks. No browser or cloud verification.
 
 B2 · 67 Node tests passed and Stage A simulation output matched byte for byte. AP views and persistence integration pending.
+
+B3 · 71 Node tests passed, including upgrade, aborted writes, metadata edits and two-device convergence. Both simulation reports reproduced exactly. Browser and live Firebase unverified.

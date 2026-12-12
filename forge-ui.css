@@ -451,3 +451,11 @@ body:has(.modal-overlay){overflow:hidden}
 .xp-page .btn {margin:4px 4px 4px 0}
 @media(max-width:850px){.xp-page{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:380px){.section-links{gap:10px;flex-wrap:wrap}.xp-summary{padding:12px}}
+
+.ap-editor {margin:16px 0;padding:14px;border:1px solid var(--border);border-radius:14px;min-width:0}
+.ap-editor legend {font-weight:650}
+.ap-editor [data-ap-sum] {font-size:14px;margin:10px 0}
+.ap-vector {display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:8px}
+.ap-vector .field,.ap-editor .field {min-width:0}
+.ap-vector input {width:100%;min-width:0}
+.set-tools [data-action=ap-warmup][aria-pressed=true] {color:var(--accent)}

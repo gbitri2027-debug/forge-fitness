@@ -166,3 +166,14 @@ test('local promotion events exclude reopens, unrelated sessions and migration',
   }
   assert.equal(received.filter(x=>x.k==='STR'&&x.to===1).length,1);
 });
+test('offline merges and duplicate deliveries preserve canonical AP, peaks and decay',()=>{
+  const core=require('./sync-core.mjs');
+  const a=state(),b=state();session(a,0,['db-bench','goblet']);session(b,1,['pushup','box-jump']);
+  b.progressionFacts.push(entry('pause',5,{end:date(30),reason:'Illness'}));
+  const remote=x=>[...core.flatten(x).values()].map(row=>({...row,rev:1,deleted:false}));
+  const left=core.makeInitialMerge(a,remote(b),()=>assert.fail()).merged;
+  const right=core.makeInitialMerge(b,remote(a),()=>assert.fail()).merged;
+  core.applyRecords(left,remote(b));core.applyRecords(left,remote(a));
+  assert.deepEqual(read(left,95),read(right,95));
+  assert.ok(read(left,95).history.some(x=>x.model==='decay'));
+});
