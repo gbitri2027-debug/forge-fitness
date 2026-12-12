@@ -34,6 +34,12 @@ function saveMeta(){
   dbWrite=Promise.all([dbWrite.catch(()=>{}),barrier]).then(()=>putMeta(snapshot));
   return dbWrite;
 }
+async function awaitMetadata(){
+  // Retry a failed outbox write from current state, after its local commit.
+  // Never send pending operations while either database is unavailable.
+  await host.durable();
+  try{await dbWrite;}catch{await saveMeta();}
+}
 function beginRestore(){
   if(restoring||busy||activeSync||startingSession)throw Error('Sync in progress. Try restoring again when finished.');
   restoring=true;
@@ -259,6 +265,7 @@ async function startUserSession(nextUser){
 async function flush(){
   let changed=false,hadConflict=false;
   for(const [key,op] of Object.entries({...meta.pending})){
+    if(meta.conflicts[key] && !meta.conflicts[key].error)continue;
     await host.durable();
     if(!navigator.onLine)throw new Error('Device is offline');
     if(!safeToSync(op)){meta.conflicts[key]={...op,error:'Record exceeds safe cloud size; preserved locally'};hadConflict=true;continue;}
@@ -316,7 +323,7 @@ async function syncNow(){
   if(!navigator.onLine){setStatus('Offline · pending');return;}
   activeSync=(async()=>{
     try{
-      setStatus('Syncing…');await host.durable();await dbWrite;
+      setStatus('Syncing…');await awaitMetadata();
       await flush();await pull();
       meta.lastSync=new Date().toISOString();lastSync=meta.lastSync;
       await saveMeta();connected=true;
@@ -337,15 +344,18 @@ function subscribeClock(){
 async function resolveConflict(key,choice){
   const conflict=meta.conflicts?.[key];if(!conflict)return;
   const next=structuredClone(meta),changes=[];
+  // Conflict previews are snapshots. The local row may have changed since then.
+  const current=flatten(host.getState()).get(key);
   if(choice==='remote'){
     if(!conflict.remoteDeleted)changes.push({kind:conflict.kind,entityId:conflict.entityId,value:conflict.remote});
     else changes.push({kind:conflict.kind,entityId:conflict.entityId,deleted:true});
     delete next.pending[key];next.baseline[key]={rev:conflict.remoteRev,value:conflict.remote,deleted:!!conflict.remoteDeleted};
   }else if(choice==='local'){
-    next.pending[key]=createPending({key,kind:conflict.kind,entityId:conflict.entityId,value:conflict.kind==="settings"?host.getState().settings:conflict.local,deleted:!!conflict.localDeleted},conflict.remoteRev);
+    next.pending[key]=createPending({key,kind:conflict.kind,entityId:conflict.entityId,value:current?.value??null,deleted:!current},conflict.remoteRev);
     next.baseline[key]={rev:conflict.remoteRev,value:conflict.remote,deleted:!!conflict.remoteDeleted};
   }else if(choice==='both'&&COLLECTIONS.includes(conflict.kind)){
-    const copy={...conflict.local,id:uid(),syncRecoveredFrom:conflict.entityId};
+    if(!current)throw Error('The local record was deleted. Choose which version to keep.');
+    const copy={...current.value,id:uid(),syncRecoveredFrom:conflict.entityId};
     changes.push({kind:conflict.kind,entityId:conflict.entityId,value:conflict.remote,deleted:conflict.remoteDeleted},{kind:conflict.kind,entityId:copy.id,value:copy});
     const newKey=recordKey(conflict.kind,copy.id);next.pending[newKey]=createPending({key:newKey,kind:conflict.kind,entityId:copy.id,value:copy,deleted:false},0);
     delete next.pending[key];next.baseline[key]={rev:conflict.remoteRev,value:conflict.remote,deleted:!!conflict.remoteDeleted};

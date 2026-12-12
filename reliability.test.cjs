@@ -26,8 +26,8 @@ function harness(){
   run('db=mockDB');
   return {run,nodes,transactions,context,host:context.window.FORGE_HOST};
 }
-function syncHarness(host){
-  const c=vm.createContext({...core,window:{FORGE_HOST:host},crypto:require('node:crypto').webcrypto,
+function syncHarness(host,config=null){
+  const c=vm.createContext({...core,window:{FORGE_HOST:host,FORGE_FIREBASE_CONFIG:config},btoa,crypto:require('node:crypto').webcrypto,
     navigator:{onLine:true},document:{querySelector:()=>null},clearTimeout(){},setTimeout(){},structuredClone});
   const run=script=>vm.runInContext(script,c);
   run(source('sync-client.mjs').split("document.addEventListener('click',handleAction)")[0]
@@ -183,4 +183,167 @@ test('successful import waits for storage, then pauses sync, preserving art on o
   transactions[0].oncomplete();await restore;
   assert.deepEqual(events,['lock','review','unlock']);
   assert.equal(run('exerciseIllustrations.old'),'original');
+});
+
+test('release: edit completed history by stable ID and retain duration, effort and PRs',()=>{
+  const {run,host}=harness();
+  run(`function click(action,data={}){btnClick({target:{closest:()=>({dataset:{action,...data}})}})}
+    quickStart();click('picker-add',{exercise:'db-bench'});
+    const ex=state.activeWorkout.exercises[0],set=ex.sets[0],target={ex:ex.uid,set:set.id};
+    function enter(field,value){onInput({target:{dataset:{...target,field},value:String(value)}})}
+    enter('reps',8);enter('weight',22.5);enter('rpe',8.5);enter('rir',2);
+    click('set-done',target);`);
+  assert.ok(host.getState().activeWorkout.restUntil>Date.now());
+  run("click('rest-skip');finishWorkout()");
+  const old=host.getState().workouts[0];
+  assert.equal(run('derivePRs().length'),0);
+  run("click('workout-history-edit',{id:state.workouts[0].id});enter('reps',9);finishWorkout()");
+  const current=host.getState().workouts;
+  assert.equal(current.length,1);
+  assert.equal(current[0].id,old.id);
+  assert.equal(current[0].durationSec,old.durationSec);
+  assert.equal(current[0].finishedAt,old.finishedAt);
+  const {reps,weight,rpe,rir}=current[0].exercises[0].sets[0];
+  assert.deepEqual([reps,weight,rpe,rir],[9,22.5,8.5,2]);
+  run("quickStart();click('picker-add',{exercise:'db-bench'});Object.assign(state.activeWorkout.exercises[0].sets[0],{weight:25,reps:9,complete:true});finishWorkout()");
+  assert.ok(run('derivePRs().some(p=>p.metric==="weight"&&p.value===25)'));
+  assert.ok(run('analyticsPage().includes("Latest record")'));
+});
+test('release: manual cardio, overnight sleep, settings, body and food survive JSON export',async()=>{
+  const {run,context,host}=harness();
+  let download;
+  context.Blob=Blob;
+  context.URL={createObjectURL:blob=>{download=blob;return 'blob:test'}};
+  context.document.createElement=()=>({click(){},remove(){},setAttribute(){}});
+  run(`function submit(form,data){
+    onSubmit({preventDefault(){},target:{closest:()=>({dataset:{form},elements:[],data:{date:day(),...data}})}})
+  }
+  submit('cardio-save',{type:'Running',minutes:32,distanceKm:5});
+  submit('sleep-save',{mode:'detailed',bedtime:'23:30',wakeup:'07:00',quality:4});
+  submit('settings',{days:5,restSeconds:75,environment:'home',experience:'intermediate',scheduleMode:'flex'});
+  submit('body-save',{weight:82,waist:88});
+  submit('nutrition-save',{foodId:'f-chicken',meal:'Lunch',amount:150,unit:'g'});
+  state.programs.push(homeWeeklyProgram());
+  exerciseIllustrations['db-bench']='data:image/jpeg;base64,YQ==';
+  exportBackup()`);
+  const original=host.getState();
+  assert.equal(original.cardioSessions[0].durationSec,1920);
+  assert.equal(original.sleepRecords[0].durationHours,7.5);
+  assert.equal(original.settings.restSeconds,75);
+  assert.equal(original.bodyRecords[0].waist,88);
+  assert.equal(original.foodLogs[0].snapshot.kcal,165);
+  context.backup=JSON.parse(await download.text());
+  assert.deepEqual(structuredClone(run('validateBackup(backup)')),original);
+  assert.equal(context.backup.exerciseIllustrations['db-bench'],'data:image/jpeg;base64,YQ==');
+});
+test('release: WebP upload pipeline writes JPEG only on completion (mock canvas and storage)',async()=>{
+  const {context,run,transactions}=harness();
+  let revoked=false;
+  context.URL={createObjectURL:()=> 'blob:test',revokeObjectURL:()=>{revoked=true}};
+  context.Image=class{set src(value){this.naturalWidth=2400;this.naturalHeight=1200;this.onload()}};
+  context.document.createElement=name=>name==='canvas'?{
+    getContext:()=>({drawImage(){},fillRect(){}}),
+    toDataURL(type){assert.equal(type,'image/jpeg');assert.equal(this.width,1200);return 'data:image/jpeg;base64,YQ=='}
+  }:{setAttribute(){}};
+  const upload=run("handleIllustrationFile({dataset:{exerciseId:'db-bench'},files:[{type:'image/webp',size:512}]})");
+  await new Promise(setImmediate);
+  assert.equal(run("exerciseIllustrations['db-bench']"),undefined);
+  transactions[0].oncomplete();await upload;
+  assert.ok(revoked);assert.match(run("illustrationPanel(exercise('db-bench'))"),/exercise-art/);
+  await assert.rejects(run("compressIllustration({type:'image/svg+xml'})"),/WebP/);
+});
+test('release: Keep mine uses the latest edit made while a conflict was on screen',async()=>{
+  const {run,host}=harness(),sync=syncHarness(host);
+  run("state.bodyRecords=[{id:'b',weight:82}]");
+  sync.run(`putMeta=()=>{};meta.conflicts['bodyRecords::b']={
+    kind:'bodyRecords',entityId:'b',local:{id:'b',weight:80},remote:{id:'b',weight:81},remoteRev:2};
+    meta.pending['bodyRecords::b']={value:{id:'b',weight:82},deleted:false,baseRev:1}`);
+  await sync.run("resolveConflict('bodyRecords::b','local')");
+  assert.equal(sync.run("meta.pending['bodyRecords::b'].value.weight"),82);
+});
+test('release: a transient metadata failure can be retried without another edit',async()=>{
+  const {host}=harness(),sync=syncHarness(host);
+  sync.run("let attempts=0;putMeta=()=>{if(++attempts===1)throw Error('interrupted')}");
+  await assert.rejects(sync.run("saveMeta()"),/interrupted/);
+  await sync.run("awaitMetadata()");
+  assert.equal(sync.run('attempts'),2);
+});
+test('release: offline boot keeps v1 stores, preferences, current workout and illustration (simulated IDB)',async()=>{
+  const {run,context,host}=harness();
+  const saved=run(`({...defaultState(),settings:{...defaultState().settings,restSeconds:105},
+    activeWorkout:{id:'local',name:'Offline',startedAt:now(),exercises:[sessionToActive(newSessionExercise('pushup'))]},
+    bodyRecords:[{id:'one',date:day(),weight:82}]})`);
+  const store=new Map([['state',structuredClone(saved)],['exerciseIllustrations',{'db-bench':'data:image/jpeg;base64,YQ=='}]]);
+  function success(result){const req={result};queueMicrotask(()=>req.onsuccess());return req;}
+  context.window.indexedDB=context.indexedDB={open(name,version){
+    assert.equal(name,'forge-fitness-db');assert.equal(version,1);
+    return success({transaction(name,mode){
+      assert.equal(name,'kv');
+      const staged=new Map(),tx={objectStore:()=>({get:key=>success(structuredClone(store.get(key))),
+        put:(v,k)=>staged.set(k,structuredClone(v))})};
+      if(mode==='readwrite')queueMicrotask(()=>{staged.forEach((v,k)=>store.set(k,v));tx.oncomplete()});
+      return tx;
+    }});
+  }};
+  context.navigator.onLine=false;
+  await run('init()');
+  assert.deepEqual(host.getState(),structuredClone(saved));
+  run("state.activeWorkout.exercises[0].sets[0].reps=12;save()");
+  await host.durable();
+  await run('state=defaultState();init()');
+  assert.equal(host.getState().activeWorkout.exercises[0].sets[0].reps,12);
+  assert.equal(host.getState().settings.restSeconds,105);
+  assert.equal(run("exerciseIllustrations['db-bench']"),'data:image/jpeg;base64,YQ==');
+  assert.deepEqual(host.getState().bodyRecords,structuredClone(saved.bodyRecords));
+});
+test('release: simulated sign-in, offline queue, lost acknowledgement and reconnect preserve a single ID',async()=>{
+  const {run,host}=harness();
+  const sync=syncHarness(host,{apiKey:'mock',projectId:'mock',authDomain:'mock',appId:'mock'});
+  sync.run(`
+    let signedIn=false,attempt=0,stored=null,writes=0;
+    auth={};user={uid:'synthetic'};meta.uid=user.uid;meta.deviceId='mock-device';
+    putMeta=()=>{};fetchCloud=async()=>stored?[stored]:[];
+    class FormData {get(key){return key==='email'?'test@example.invalid':'synthetic'}}
+    fns={signInWithEmailAndPassword:async()=>{signedIn=true},doc:(_db,...path)=>path.join('/'),
+      serverTimestamp:()=>0,setDoc:async()=>{},runTransaction:async(_,fn)=>{
+        const result=await fn({get:async()=>({exists:()=>!!stored,data:()=>stored}),
+          set:(ref,value)=>{stored=value;writes++}});
+        if(!attempt++)throw Error('acknowledgement lost');
+        return result;
+      }};
+  `);
+  await sync.run("handleForm({preventDefault(){},target:{closest:()=>({dataset:{syncForm:'login'},querySelector:()=>null,reset(){}})}})");
+  assert.equal(sync.run('signedIn'),true);
+  sync.c.navigator.onLine=false;
+  run("state.bodyRecords.push({id:'b',date:'2026-01-01',weight:82})");
+  sync.run("updatePending([{key:'bodyRecords::b',kind:'bodyRecords',entityId:'b',value:host.getState().bodyRecords[0],deleted:false}])");
+  await sync.run('syncNow()');assert.equal(sync.run('writes'),0);
+  sync.c.navigator.onLine=true;
+  await sync.run('syncNow()');
+  assert.equal(sync.run("statusLabel"),'Sync error');
+  assert.equal(sync.run("meta.pending['bodyRecords::b'].value.weight"),82);
+  assert.equal(host.getState().bodyRecords.length,1);
+  await sync.run('syncNow()');await sync.run('syncNow()');
+  assert.equal(sync.run('statusLabel'),'Synced');
+  assert.equal(sync.run('writes'),1);
+  assert.equal(sync.run('Object.keys(meta.pending).length'),0);
+  assert.equal(host.getState().bodyRecords.length,1);
+  assert.equal(host.getState().bodyRecords[0].weight,82);
+});
+test('release: wrong-account session never enables writes',async()=>{
+  const {host}=harness(),sync=syncHarness(host);
+  sync.run("readMeta=async()=>({enabled:true,uid:'first',pending:{},conflicts:{},baseline:{}})");
+  await sync.run("startUserSession({uid:'second'})");
+  assert.equal(sync.run('statusLabel'),'Account mismatch');
+  assert.equal(sync.run('enabled'),false);
+});
+test('release: restore historical v1.5 fractional loads without rounding',()=>{
+  const {run}=harness();
+  const weight=run(`(()=>{
+    const data=defaultState(),exercise=sessionToActive(newSessionExercise('db-bench'));
+    Object.assign(exercise.sets[0],{weight:11.25,reps:8,complete:true});
+    data.workouts=[{id:'legacy',startedAt:now(),finishedAt:now(),durationSec:120,name:'Legacy',exercises:[exercise]}];
+    return validateBackup({app:'FORGE',schemaVersion:1,data}).workouts[0].exercises[0].sets[0].weight;
+  })()`);
+  assert.equal(weight,11.25);
 });

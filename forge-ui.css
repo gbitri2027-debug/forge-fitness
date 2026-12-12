@@ -34,7 +34,7 @@ select.control:focus-visible,
 /* Make long headings and generated labels safe on narrow screens. */
 .page-header, .topbar, .card-head, .row, .list-item, .session-top { min-width: 0; }
 .card, .info-box, .notice, .session-block, .program-card { overflow-wrap: break-word; }
-.page-header h1, .hero h2, .exercise-name, .main-line { overflow-wrap: anywhere; }
+.page-header h1, .exercise-name, .main-line { overflow-wrap: anywhere; }
 .modal, .main { min-width: 0; }
 
 /* Compact rest companion: only visible if main countdown is out of view. */
@@ -164,7 +164,6 @@ select.control:focus-visible,
 @media (prefers-reduced-motion: reduce) {
   .forge-floating-rest { transition: none; transform: none; }
 }
-/* Keep compact icon buttons tappable without widening the workout data table. */
 @media (max-width: 800px) {
   .tiny-btn { min-height: 38px; }
   .add-row { min-height: 44px; }
@@ -182,8 +181,6 @@ select.control:focus-visible,
 .program-actions .btn {flex:1 1 0;white-space:nowrap;min-width:0;}
 .program-card .tag {max-width:100%;white-space:normal;}
 .btn {line-height:1.25;font-weight:700;border-radius:10px;text-align:center;white-space:normal;overflow-wrap:normal;word-break:normal;}
-.workout-exercise-details {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;}
-.workout-exercise-details .btn {border-color:var(--border);color:var(--accent2);}
 .exercise-illustration {margin-bottom:16px;}
 .exercise-illustration .section-header {margin-top:0;}
 .exercise-art {display:block;width:100%;max-height:520px;object-fit:contain;background:#fff;border-radius:12px;border:1px solid var(--border);}
@@ -226,7 +223,6 @@ select.control:focus-visible,
  .program-actions {flex-wrap:wrap;}
  .program-actions .btn {flex:1 1 125px;}
  .exercise-muscles {grid-template-columns:1fr;}
- .hero-actions .btn {flex:1 1 125px;}
  .head-right .tag {max-width:100px;overflow:hidden;text-overflow:ellipsis;}
 }
 
@@ -258,7 +254,7 @@ h2 {font-size:22px}
 .list-item>:first-child {min-width:0;flex:1 1 124px;overflow-wrap:anywhere}
 .list-item>.row,.session-top>.row,.modal .row {flex-wrap:wrap}
 .list-item .main-line {font-weight:650}
-.tag,.date-pill,.pill,.tiny-btn,.sidebar-bottom,.check-row,.session-block,.panel-strip,.tab {background:var(--panel2);color:var(--text);border-color:var(--border)}
+.tag,.date-pill,.pill,.tiny-btn,.check-row,.session-block,.panel-strip,.tab {background:var(--panel2);color:var(--text);border-color:var(--border)}
 .tag,.date-pill {padding:4px 8px;font-size:12px;letter-spacing:0;border-radius:6px;max-width:100%;white-space:normal}
 .tag.orange,.badge-box,.pill.active,.tab.active,.nav-link.active {background:var(--tint);color:var(--accent2);border-color:transparent}
 .tag.lime,.tag.green,.toast,.btn.lime {background:var(--positive);color:var(--green);border-color:var(--green)}

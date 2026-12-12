@@ -52,7 +52,7 @@ vm.runInContext(fs.readFileSync(__dirname+'/app.js','utf8')+'\nglobalThis.test={
  assert.equal(t.labelValues('Grassi 7,5 g').fat,7.5);
  for(const [name,render]of Object.entries(t.pages)){assert.ok(render().length>100,name+' populated')}
  // Stage B: check generated UI and logging against synthetic data only.
- assert.match(t.pages.settings(),/>1\.5\.0</);
+ assert.match(t.pages.settings(),/>1\.6\.0</);
  assert.match(t.pages.home(),/training-focus/);
  assert.match(t.pages.nutrition(),/Saved meals/);
  const run=script=>vm.runInContext(script,shim);
