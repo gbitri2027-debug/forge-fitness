@@ -9,6 +9,7 @@ const escapeHTML=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const uid=()=>crypto.randomUUID();
 let auth,fireDB,fns,user=null,meta=null,metaDb=null,dbWrite=Promise.resolve(),remoteUnsub=null;
 let statusLabel=configured?'Not signed in':'Not configured',error='',busy=false,enabled=false,connected=false,lastSync=null;
+let restoring=false,startingSession=false;
 let syncTimer=null,activeSync=null,runAgain=false,authReady=false,initialSettingsConflict=null,sdkStarting=false,preparedMerge=null;
 const deviceId='device-'+uid();
 const labels={exercises:'Exercises',programs:'Programs',workouts:'Workouts',bodyRecords:'Body',goals:'Goals',foodsCustom:'Custom foods',savedMeals:'Saved meals',foodLogs:'Food logs',cardioSessions:'Cardio',sleepRecords:'Sleep',settings:'Preferences',favorites:'Favorites',foodFavorites:'Food favorites'};
@@ -25,15 +26,32 @@ function openMetaDB(){return new Promise((resolve,reject)=>{
   r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
 });}
 function readMeta(){return new Promise((res,rej)=>{const req=metaDb.transaction('kv','readonly').objectStore('kv').get('sync');req.onsuccess=()=>res(req.result||null);req.onerror=()=>rej(req.error);});}
-function putMeta(data){return new Promise((res,rej)=>{let tx=metaDb.transaction('kv','readwrite');tx.objectStore('kv').put(data,'sync');tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});}
-function saveMeta(){const snapshot=structuredClone(meta);dbWrite=dbWrite.catch(()=>{}).then(()=>putMeta(snapshot));return dbWrite;}
+function putMeta(data){return new Promise((res,rej)=>{let tx=metaDb.transaction('kv','readwrite');tx.objectStore('kv').put(data,'sync');tx.oncomplete=()=>res();tx.onabort=()=>rej(tx.error||Error('Metadata write aborted.'));});}
+function saveMeta(){
+  const snapshot=structuredClone(meta);
+  // Capture the corresponding write now, even when a prior metadata write is queued.
+  const barrier=host.durable();
+  dbWrite=Promise.all([dbWrite.catch(()=>{}),barrier]).then(()=>putMeta(snapshot));
+  return dbWrite;
+}
+function beginRestore(){
+  if(restoring||busy||activeSync||startingSession)throw Error('Sync in progress. Try restoring again when finished.');
+  restoring=true;
+}
+function endRestore(){restoring=false;if(meta?.enabled)scheduleSync();}
+async function commitRemote(changes,next){
+  if(changes.length)await host.applyCloudChanges(changes);
+  next.checkpoint=host.checkpoint();
+  meta=next;
+  await saveMeta();
+}
 const cloudId=(key)=>btoa(unescape(encodeURIComponent(key))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
 function itemRef(key){return fns.doc(fireDB,'users',user.uid,'items',cloudId(key));}
 function collectionRef(){return fns.collection(fireDB,'users',user.uid,'items');}
 function clockRef(){return fns.doc(fireDB,'users',user.uid,'meta','activity');}
 function updatePending(changes){
   if(!changes.length)return;
-  if(!meta?.enabled||meta.uid!==user?.uid)return;
+  if(restoring||!meta?.enabled||meta.uid!==user?.uid)return;
   for(const change of changes){
     if(change.kind==='settings'&&initialSettingsConflict)continue;
     const old=meta.pending[change.key];
@@ -113,7 +131,11 @@ async function fetchCloud(){
     try{snapshot=await Promise.race([fns.getDocsFromServer(collectionRef()),timeout]);}
     finally{clearTimeout(timer);}
     const result=[];
-    snapshot.forEach(s=>{const rec=s.data();if(validCloudRecord(rec))result.push(rec);});
+    snapshot.forEach(s=>{
+      const rec=s.data();
+      if(!validCloudRecord(rec))throw Error('Cloud returned an invalid record; merge stopped for safety');
+      result.push(rec);
+    });
     return result;
   }catch(sdkError){
     try{return await fetchCloudViaREST();}
@@ -127,7 +149,6 @@ function maybeBackup(){host.downloadBackup();}
 async function prepareInitialMerge(){
   if(!user||busy||meta?.enabled)return;
   if(!confirm('FORGE will download an additional local JSON backup and inspect your cloud records. Nothing is changed or uploaded during this review. Continue?'))return;
-  busy=true;setStatus('Reviewing records…');
   busy=true;setStatus('Reviewing records…');
 try{
 const current=host.getState(),remote=await fetchCloud();
@@ -154,17 +175,20 @@ async function confirmInitialMerge(){
   busy=true;setStatus('Preparing safe merge…');
   try{
     const previous=meta;
-    meta={uid:user.uid,enabled:true,pending:{},baseline:{},conflicts:{},lastSync:null,deviceId:previous?.deviceId||deviceId};
-    for(const rec of remote)meta.baseline[recordKey(rec.kind,rec.entityId)]={rev:rec.rev,value:rec.value,deleted:rec.deleted};
-    initialSettingsConflict=result.settingConflicts.length?{key:recordKey('settings'),kind:'settings',entityId:'singleton',local:result.settingConflicts[0].local,remote:result.settingConflicts[0].remote,remoteRev:remote.find(r=>r.kind==='settings')?.rev}:null;
-    if(initialSettingsConflict)meta.conflicts[initialSettingsConflict.key]=initialSettingsConflict;
+    const next={uid:user.uid,enabled:true,pending:{},baseline:{},conflicts:{},lastSync:null,deviceId:previous?.deviceId||deviceId};
+    for(const rec of remote)next.baseline[recordKey(rec.kind,rec.entityId)]={rev:rec.rev,value:rec.value,deleted:rec.deleted};
+    const settingsConflict=result.settingConflicts.length?{key:recordKey('settings'),kind:'settings',entityId:'singleton',local:result.settingConflicts[0].local,remote:result.settingConflicts[0].remote,remoteRev:remote.find(r=>r.kind==='settings')?.rev}:null;
+    if(settingsConflict)next.conflicts[settingsConflict.key]=settingsConflict;
     for(const rec of result.uploads){
       const key=recordKey(rec.kind,rec.entityId);
-      if(rec.kind==='settings'&&initialSettingsConflict)continue;
-      meta.pending[key]=createPending({...rec,key},meta.baseline[key]?.rev??0);
+      if(rec.kind==='settings'&&settingsConflict)continue;
+      next.pending[key]=createPending({...rec,key},next.baseline[key]?.rev??0);
     }
     // Keep both datasets on this device before starting cloud uploads.
-    host.replaceFromSync(result.merged);
+    await host.replaceFromSync(result.merged);
+    next.checkpoint=host.checkpoint();
+    meta=next;
+    initialSettingsConflict=settingsConflict;
     enabled=true;preparedMerge=null;await saveMeta();await syncNow();subscribeClock();
     host.toast('Account linked. Existing records were preserved and merged.');
   }catch(err){setStatus('Merge failed',err.message);host.toast('Cloud merge failed. Your JSON backup is safe: '+err.message,'error');}
@@ -173,6 +197,17 @@ async function confirmInitialMerge(){
 async function recoverOfflineChanges(){
   if(!meta?.enabled)return true;
   const current=flatten(host.getState()),baseline=meta.baseline||{};
+  // A crash between a local edit and the queue write can leave an older
+  // pending operation. Do not send it over a newer local value.
+  const stale=Object.entries(meta.pending).some(([key,op])=>{
+    const item=current.get(key);
+    return op.deleted ? !!item : !item||!sameValue(item.value,op.value);
+  });
+  if(stale){
+    meta.enabled=false;enabled=false;await saveMeta();
+    setStatus('Review first sync','Pending changes differ from local records. Review before reconnecting.');
+    return false;
+  }
   const missing=Object.entries(baseline).filter(([key,base])=>
     !base.deleted && !current.has(key) && COLLECTIONS.includes(key.split('::')[0]) && !meta.pending[key]);
   const knownCount=Object.entries(baseline).filter(([key,base])=>
@@ -206,8 +241,17 @@ async function startUserSession(nextUser){
   if(remoteUnsub){remoteUnsub();remoteUnsub=null;}
   if(!nextUser){setStatus(configured?'Not signed in':'Not configured');return;}
   try{
+    await host.durable();
     meta=await readMeta();
     if(meta&&meta.uid&&meta.uid!==nextUser.uid){setStatus('Account mismatch','This device was linked to a different account. No data will be uploaded.');return;}
+    if(meta?.enabled && (meta.checkpoint??null)!==host.checkpoint()){
+      // Restore or cloud commit finished, but its metadata did not. Never
+      // infer deletions or upload an old pending queue against a different state.
+      meta.enabled=false;
+      await saveMeta();
+      setStatus('Review first sync','Local data changed during restore or sync. Review before reconnecting.');
+      return;
+    }
     if(meta?.enabled){enabled=true;initialSettingsConflict=meta.conflicts?.[recordKey('settings')]||null;const ready=await recoverOfflineChanges();if(!ready)return;setStatus(navigator.onLine?'Connecting…':'Offline');subscribeClock();scheduleSync(50);}
     else{setStatus('Review first sync');}
   }catch(err){setStatus('Storage error',err.message);}
@@ -215,6 +259,7 @@ async function startUserSession(nextUser){
 async function flush(){
   let changed=false,hadConflict=false;
   for(const [key,op] of Object.entries({...meta.pending})){
+    await host.durable();
     if(!navigator.onLine)throw new Error('Device is offline');
     if(!safeToSync(op)){meta.conflicts[key]={...op,error:'Record exceeds safe cloud size; preserved locally'};hadConflict=true;continue;}
     const ref=itemRef(key),result=await fns.runTransaction(fireDB,async tx=>{
@@ -244,34 +289,34 @@ async function flush(){
 }
 async function pull(){
   const remote=await fetchCloud(),changes=[],existing=flatten(host.getState());
+  const next=structuredClone(meta);
   for(const doc of remote){
     const key=recordKey(doc.kind,doc.entityId);
-    const base=meta.baseline[key]?.rev||0;
-    if(meta.pending[key]||meta.conflicts[key])continue;
+    const base=next.baseline[key]?.rev||0;
+    if(next.pending[key]||next.conflicts[key])continue;
     if(doc.rev!==base){
       const local=existing.get(key);
       if(base===0&&local && (doc.deleted || !sameValue(local.value,doc.value))){
         // Unsynced local data (e.g. created before the cloud account connected) must not disappear.
         const copy=COLLECTIONS.includes(doc.kind)?{...local.value,id:uid(),syncRecoveredFrom:doc.entityId}:null;
-        if(copy){changes.push({kind:doc.kind,entityId:copy.id,value:copy});const key2=recordKey(doc.kind,copy.id);meta.pending[key2]=createPending({key:key2,kind:doc.kind,entityId:copy.id,value:copy,deleted:false},0);}
+        if(copy){changes.push({kind:doc.kind,entityId:copy.id,value:copy});const key2=recordKey(doc.kind,copy.id);next.pending[key2]=createPending({key:key2,kind:doc.kind,entityId:copy.id,value:copy,deleted:false},0);}
         else if(doc.kind==='settings'&&!doc.deleted){
-          meta.conflicts[key]={key,kind:doc.kind,entityId:'singleton',local:local.value,remote:doc.value,remoteRev:doc.rev};continue;
+          next.conflicts[key]={key,kind:doc.kind,entityId:'singleton',local:local.value,remote:doc.value,remoteRev:doc.rev};continue;
         }
       }
       changes.push({kind:doc.kind,entityId:doc.entityId,value:doc.value,deleted:doc.deleted});
     }
-    meta.baseline[key]={rev:doc.rev,value:doc.value,deleted:doc.deleted};
+    next.baseline[key]={rev:doc.rev,value:doc.value,deleted:doc.deleted};
   }
-  if(changes.length)host.applyCloudChanges(changes);
-  await saveMeta();
+  await commitRemote(changes,next);
 }
 async function syncNow(){
-  if(!configured||!user||!meta?.enabled||meta.uid!==user.uid)return;
+  if(restoring||!configured||!user||!meta?.enabled||meta.uid!==user.uid)return;
   if(activeSync){runAgain=true;return activeSync;}
   if(!navigator.onLine){setStatus('Offline · pending');return;}
   activeSync=(async()=>{
     try{
-      setStatus('Syncing…');await dbWrite;
+      setStatus('Syncing…');await host.durable();await dbWrite;
       await flush();await pull();
       meta.lastSync=new Date().toISOString();lastSync=meta.lastSync;
       await saveMeta();connected=true;
@@ -281,7 +326,7 @@ async function syncNow(){
   })();
   try{await activeSync;}finally{activeSync=null;if(runAgain){runAgain=false;scheduleSync(800);}}
 }
-function scheduleSync(delay=1200){if(!meta?.enabled)return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>{if(document.visibilityState!=='hidden')syncNow();},delay);}
+function scheduleSync(delay=1200){if(restoring||!meta?.enabled)return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>{if(busy)return scheduleSync(500);if(document.visibilityState!=='hidden')syncNow();},delay);}
 function subscribeClock(){
   if(!user||!meta?.enabled||remoteUnsub)return;
   remoteUnsub=fns.onSnapshot(clockRef(),snap=>{
@@ -291,32 +336,39 @@ function subscribeClock(){
 }
 async function resolveConflict(key,choice){
   const conflict=meta.conflicts?.[key];if(!conflict)return;
+  const next=structuredClone(meta),changes=[];
   if(choice==='remote'){
-    if(!conflict.remoteDeleted)host.applyCloudChanges([{kind:conflict.kind,entityId:conflict.entityId,value:conflict.remote}]);
-    else host.applyCloudChanges([{kind:conflict.kind,entityId:conflict.entityId,deleted:true}]);
-    delete meta.pending[key];meta.baseline[key]={rev:conflict.remoteRev,value:conflict.remote,deleted:!!conflict.remoteDeleted};
+    if(!conflict.remoteDeleted)changes.push({kind:conflict.kind,entityId:conflict.entityId,value:conflict.remote});
+    else changes.push({kind:conflict.kind,entityId:conflict.entityId,deleted:true});
+    delete next.pending[key];next.baseline[key]={rev:conflict.remoteRev,value:conflict.remote,deleted:!!conflict.remoteDeleted};
   }else if(choice==='local'){
-    meta.pending[key]=createPending({key,kind:conflict.kind,entityId:conflict.entityId,value:conflict.local,deleted:!!conflict.localDeleted},conflict.remoteRev);
-    meta.baseline[key]={rev:conflict.remoteRev,value:conflict.remote,deleted:!!conflict.remoteDeleted};
+    next.pending[key]=createPending({key,kind:conflict.kind,entityId:conflict.entityId,value:conflict.kind==="settings"?host.getState().settings:conflict.local,deleted:!!conflict.localDeleted},conflict.remoteRev);
+    next.baseline[key]={rev:conflict.remoteRev,value:conflict.remote,deleted:!!conflict.remoteDeleted};
   }else if(choice==='both'&&COLLECTIONS.includes(conflict.kind)){
     const copy={...conflict.local,id:uid(),syncRecoveredFrom:conflict.entityId};
-    host.applyCloudChanges([{kind:conflict.kind,entityId:conflict.entityId,value:conflict.remote,deleted:conflict.remoteDeleted},{kind:conflict.kind,entityId:copy.id,value:copy}]);
-    const newKey=recordKey(conflict.kind,copy.id);meta.pending[newKey]=createPending({key:newKey,kind:conflict.kind,entityId:copy.id,value:copy,deleted:false},0);
-    delete meta.pending[key];meta.baseline[key]={rev:conflict.remoteRev,value:conflict.remote,deleted:!!conflict.remoteDeleted};
+    changes.push({kind:conflict.kind,entityId:conflict.entityId,value:conflict.remote,deleted:conflict.remoteDeleted},{kind:conflict.kind,entityId:copy.id,value:copy});
+    const newKey=recordKey(conflict.kind,copy.id);next.pending[newKey]=createPending({key:newKey,kind:conflict.kind,entityId:copy.id,value:copy,deleted:false},0);
+    delete next.pending[key];next.baseline[key]={rev:conflict.remoteRev,value:conflict.remote,deleted:!!conflict.remoteDeleted};
   }else return;
-  delete meta.conflicts[key];if(key===recordKey('settings'))initialSettingsConflict=null;
-  await saveMeta();scheduleSync(40);notify();
+  delete next.conflicts[key];
+  await commitRemote(changes,next);
+  if(key===recordKey('settings'))initialSettingsConflict=null;
+  scheduleSync(40);notify();
 }
 async function onBackupRestored(){
-  if(!meta?.enabled)return;
-  meta.enabled=false;meta.pending={};meta.conflicts={};meta.baseline={};await saveMeta();
-  enabled=false;remoteUnsub?.();remoteUnsub=null;setStatus('Review restore');
-  host.toast('Backup restored locally. Review first sync before reconnecting.');
+  preparedMerge=null;initialSettingsConflict=null;enabled=false;
+  clearTimeout(syncTimer);remoteUnsub?.();remoteUnsub=null;
+  if(!meta)return; // Offline boot: the checkpoint will force review on login.
+  meta.enabled=false;meta.pending={};meta.conflicts={};meta.baseline={};
+  meta.checkpoint=host.checkpoint();
+  setStatus('Review restore');
+  await saveMeta();
 }
 function onSignOut(){user=null;enabled=false;remoteUnsub?.();remoteUnsub=null;clearTimeout(syncTimer);setStatus('Not signed in');}
 async function handleAction(e){
   const btn=e.target.closest('[data-sync-action]');if(!btn)return;
   e.preventDefault();const type=btn.dataset.syncAction;
+  if(restoring||busy||startingSession||activeSync)return;
   try{
     if(type==='connect')await prepareInitialMerge();
     else if(type==='merge-confirm')await confirmInitialMerge();
@@ -328,7 +380,7 @@ async function handleAction(e){
     }else if(type==='resolve'){
       const key=btn.dataset.key,choice=btn.dataset.choice;
       if(choice==='local'&&!confirm('Overwrite the cloud version with this device’s version? The cloud version may be lost.'))return;
-      await resolveConflict(key,choice);
+      busy=true;try{await resolveConflict(key,choice);}finally{busy=false;}
     }
   }catch(err){setStatus('Sync error',err.message);host.toast(err.message,'error');}
 }
@@ -383,11 +435,17 @@ async function initialize(){
       ? fireMod.initializeFirestore(app,{experimentalForceLongPolling:true})
       : fireMod.getFirestore(app);
     await authMod.setPersistence(auth,authMod.browserLocalPersistence);
-    authMod.onAuthStateChanged(auth,async nextUser=>{await startUserSession(nextUser);authReady=true;},err=>setStatus('Auth error',err.message));
+    authMod.onAuthStateChanged(auth,async nextUser=>{
+      startingSession=true;
+      try{
+        while(restoring)await new Promise(resolve=>setTimeout(resolve,25));
+        await startUserSession(nextUser);authReady=true;
+      }finally{startingSession=false;}
+    },err=>setStatus('Auth error',err.message));
   }catch(err){setStatus('Cloud unavailable',err.message);}
   finally{sdkStarting=false;}
 }
-window.FORGE_SYNC={panelHTML,status:()=>statusLabel,onLocalUpdate,onBackupRestored};
+window.FORGE_SYNC={panelHTML,beginRestore,endRestore,applyRecords,status:()=>statusLabel,onLocalUpdate,onBackupRestored};
 document.addEventListener('click',handleAction);
 document.addEventListener('submit',handleForm);
 window.addEventListener('online',()=>{if(configured&&!fns)initialize();else scheduleSync(600);});

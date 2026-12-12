@@ -78,7 +78,7 @@ const FOODS=[
 ].map(([id,name,kcal,protein,fat,carbs,unit,serving])=>({id:'f-'+id,name,kcal,protein,fat,carbs,unit,serving,custom:false,approx:true}));
 const NAV=[['home','⌂','Dashboard'],['workout','◈','Train'],['programs','▦','Programs'],['exercises','◇','Exercises'],['progress','◉','Body'],['analytics','▥','Analytics'],['nutrition','◌','Nutrition'],['cardio','↗','Cardio'],['sleep','☾','Sleep'],['settings','⚙','Settings']];
 const defaultState=()=>({schemaVersion:1,settings:{days:4,scheduleMode:'flex',environment:'gym',experience:'beginner',gymEquipment:['Bodyweight','Dumbbells','Barbell','Bench','Cable Machine','Pull-Up Bar','Dip Bars','Leg Press','Leg Curl Machine','Wall'],homeEquipment:['Bodyweight','Dumbbells','Bench','Wall'],selectedProgramId:null,pointer:0,targets:{calories:2400,protein:150},restSeconds:90},exercises:[],favorites:[],programs:[],workouts:[],activeWorkout:null,bodyRecords:[],goals:[],foodsCustom:[],foodFavorites:[],savedMeals:[],foodLogs:[],cardioSessions:[],activeCardio:null,sleepRecords:[]});
-let state=defaultState();let db=null,persistent=true,saveTimer=null,screen='home',modal=null,view={},intervalId=null,gpsWatch=null,toastTimer=null;
+let state=defaultState();let db=null,persistent=true,lastWrite=Promise.resolve(),checkpoint=null,replacing=false,screen='home',modal=null,view={},intervalId=null,gpsWatch=null,toastTimer=null;
 const allExercises=()=>[...EXERCISES,...state.exercises];
 const exercise=(id)=>allExercises().find(x=>x.id===id)||{id,name:'Deleted exercise',primary:'Other',secondary:'',equipment:'Bodyweight',kind:'strength',track:'weight'};
 const allFoods=()=>[...FOODS,...state.foodsCustom];
@@ -102,9 +102,57 @@ function sessionToActive(pr){let ex=exercise(pr.exerciseId);return {uid:uid(),ex
 function defaultOptions(select,selected,withBlank=false){return (withBlank?'<option value="">All</option>':'')+select.map(x=>`<option value="${e(x)}" ${String(x)===String(selected)?'selected':''}>${e(x)}</option>`).join('')}
 async function openDB(){return new Promise((resolve,reject)=>{if(!('indexedDB'in window))return reject(new Error('IndexedDB unavailable'));const req=indexedDB.open('forge-fitness-db',1);req.onupgradeneeded=()=>req.result.createObjectStore('kv');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
 function idbGet(key){return new Promise((res,rej)=>{const tx=db.transaction('kv','readonly'),rq=tx.objectStore('kv').get(key);rq.onsuccess=()=>res(rq.result);rq.onerror=()=>rej(rq.error)})}
-function idbSet(key,value){return new Promise((res,rej)=>{const tx=db.transaction('kv','readwrite');tx.objectStore('kv').put(value,key);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error)})}
-function save(){if(!persistent)return;clearTimeout(saveTimer);saveTimer=setTimeout(async()=>{try{await idbSet('state',state)}catch(err){persistent=false;toast('Storage failed. Export a backup immediately.','error');render()}},180)}
+// Start the transaction in the input event itself. IndexedDB serializes writes
+// to this store and snapshots put() values synchronously, including on iOS.
+function writeEntries(entries){
+  return new Promise((resolve,reject)=>{
+    if(!db||!persistent)throw Error('Local storage unavailable.');
+    const tx=db.transaction('kv','readwrite');
+    tx.oncomplete=()=>resolve();
+    tx.onabort=()=>reject(tx.error||Error('Local write aborted.'));
+    try{
+      const store=tx.objectStore('kv');
+      for(const [key,value] of entries)store.put(value,key);
+    }catch(error){tx.abort();reject(error);}
+  });
+}
+function idbSet(key,value){return writeEntries([[key,value]])}
+function save(){
+  if(!persistent||replacing)return;
+  lastWrite=idbSet('state',state);
+  lastWrite.catch(()=>{
+    persistent=false;
+    toast('Storage failed. Export a backup immediately.','error');
+    render();
+  });
+}
+async function durable(){
+  await lastWrite;
+  if(!persistent||!db)throw Error('Local storage unavailable. Sync paused.');
+}
+// Block concurrent edits only while committing a replacement. A checkpoint in
+// the same transaction detects interrupted cross-database writes on next boot.
+async function replaceLocal(next,images=null){
+  if(replacing||illustrationBusy)throw Error('Another local write is in progress. Try again.');
+  const token=uid(),entries=[['state',next],['syncCheckpoint',token]];
+  if(images)entries.push(['exerciseIllustrations',images]);
+  replacing=true;
+  const root=$('#app');
+  const focused=document.activeElement;
+  if(root)root.inert=true;
+  try{
+    await writeEntries(entries);
+    state=next;
+    checkpoint=token;
+    if(images)exerciseIllustrations=images;
+  }finally{
+    replacing=false;
+    if(root)root.inert=false;
+    if(focused?.isConnected && focused.form?.dataset.form==='settings')focused.focus({preventScroll:true});
+  }
+}
 function update(fn,rerender=true){
+  if(replacing)throw Error("Local replacement in progress.");
   const before=window.FORGE_SYNC?.onLocalUpdate?structuredClone(state):null;
   fn(state);
   save();
@@ -130,11 +178,26 @@ const simpleList=(rows,renderRow)=>rows.map(renderRow).join('');
 function layout(){const current=NAV.find(n=>n[0]===screen)||NAV[0];let content;try{content=pages[screen]?.()||homePage()}catch(err){console.error(err);content=`<div class="notice error">This screen encountered an error: ${e(err.message)}. Your saved data has not been deleted.</div>${action('go-home','Dashboard','btn primary')}`}
 $('#app').innerHTML=`<div class="layout"><aside class="sidebar"><div class="brand"><span class="brand-symbol">F</span><span>FORGE<span class="accent">.</span></span></div><div class="nav-label">Training</div>${NAV.slice(0,4).map(n=>navBtn(n)).join('')}<div class="nav-label">Your data</div>${NAV.slice(4,9).map(n=>navBtn(n)).join('')}<div class="nav-label">App</div>${navBtn(NAV[9])}<div class="sidebar-bottom"><b>PRIVATE BY DESIGN</b><p>Local-first. Optional private cloud sync. No subscription required.</p></div></aside><main class="main"><div class="topbar"><div><div class="eyebrow">FORGE / ${e(current[2].toUpperCase())}</div><div style="font-size:12px;color:var(--muted)">Built for progress, not excuses.</div></div><div class="head-right"><span class="date-pill">${dateFmt(new Date(),{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</span><span id="forge-sync-pill" class="tag" title="Cloud sync status">${e(window.FORGE_SYNC?.status?.()||'Local only')}</span>${action('open-settings','⚙','btn icon')}</div></div>${!persistent?'<div class="notice error"><b>Storage unavailable.</b> Changes may not survive reopening. Use a supported browser and export backups.</div>':''}${content}</main><nav class="bottom-nav">${[NAV[0],NAV[1],NAV[2],NAV[5]].map(n=>navBtn(n,true)).join('')}<button data-action="mobile-more"><span class="nav-icon">☰</span><span>More</span></button></nav></div><div id="modal-root"></div>`;renderModal();refreshTimers()}
 function navBtn(n,mobile=false){return `<button class="${mobile?'':'nav-link '}${screen===n[0]?'active':''}" data-action="nav" data-page="${n[0]}" aria-label="${e(n[2])}"><span class="nav-icon">${n[1]}</span><span>${e(n[2])}</span></button>`}
-function render(){layout()}
+function render(){
+  const form=screen==='settings' && $('form[data-form="settings"]');
+  const draft=form ? Array.from(form.elements).filter(el=>el.dataset.dirty)
+    .map(el=>[el.name,el.value,el===document.activeElement]) : [];
+  layout();
+  for(const [name,value,focused] of draft){
+    const input=$('form[data-form="settings"]')?.elements.namedItem(name);
+    if(input){input.value=value;input.dataset.dirty='1';if(focused)input.focus({preventScroll:true});}
+  }
+}
+function refreshSyncPanel(){
+  if(screen!=='settings')return;
+  const panel=$('#forge-sync-panel');
+  if(panel && !panel.contains(document.activeElement?.closest('input')))
+    panel.outerHTML=window.FORGE_SYNC.panelHTML();
+}
 function renderKeep(){const saved=new Map();$$('input:focus,textarea:focus,select:focus').forEach(el=>saved.set(el.name,el.selectionStart));render()}
-function refreshTimers(){const w=state.activeWorkout,c=state.activeCardio;if(w){const el=$('#workout-clock');if(el)el.textContent=durationFmt((Date.now()-new Date(w.startedAt).getTime())/1000);const rt=$('#rest-clock');if(rt){let secs=Math.ceil((num(w.restUntil)-Date.now())/1000);rt.textContent=secs>0?clockFmt(secs):'00:00';if(secs<=0&&w.restUntil){w.restUntil=null;save();rt.closest('.rest-area')?.classList.add('hide');if(document.visibilityState==='visible')toast('Rest complete — ready for your next set.')}}}
+function refreshTimers(){if(replacing)return;const w=state.activeWorkout,c=state.activeCardio;if(w){const el=$('#workout-clock');if(el)el.textContent=durationFmt((Date.now()-new Date(w.startedAt).getTime())/1000);const rt=$('#rest-clock');if(rt){let secs=Math.ceil((num(w.restUntil)-Date.now())/1000);rt.textContent=secs>0?clockFmt(secs):'00:00';if(secs<=0&&w.restUntil){w.restUntil=null;save();rt.closest('.rest-area')?.classList.add('hide');if(document.visibilityState==='visible')toast('Rest complete — ready for your next set.')}}}
 if(c){let elapsed=Date.now()-new Date(c.startedAt).getTime()-num(c.pauseMs)-(c.pausedAt?Date.now()-new Date(c.pausedAt).getTime():0);const el=$('#cardio-clock');if(el)el.textContent=durationFmt(elapsed/1000);const d=$('#cardio-distance');if(d)d.textContent=f(c.distanceKm,2)+' km'}}
-async function init(){try{db=await openDB();await loadIllustrations();const saved=await idbGet('state');if(saved&&saved.schemaVersion===1){state={...defaultState(),...saved,settings:{...defaultState().settings,...saved.settings}}}}catch(err){persistent=false;console.warn('IndexedDB unavailable',err)}if(!state.settings.gymEquipment)state.settings.gymEquipment=defaultState().settings.gymEquipment;if(!state.settings.homeEquipment)state.settings.homeEquipment=defaultState().settings.homeEquipment;upgradeSavedHomeWeekly();render();intervalId=setInterval(refreshTimers,1000);if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});if(state.activeCardio?.gpsEnabled&&!state.activeCardio.pausedAt)startGPS()}
+async function init(){try{db=await openDB();checkpoint=(await idbGet('syncCheckpoint'))??null;await loadIllustrations();const saved=await idbGet('state');if(saved&&saved.schemaVersion!==1)throw Error('Unsupported database version');if(saved&&saved.schemaVersion===1){state={...defaultState(),...saved,settings:{...defaultState().settings,...saved.settings}}}}catch(err){persistent=false;console.warn('IndexedDB unavailable',err)}if(!state.settings.gymEquipment)state.settings.gymEquipment=defaultState().settings.gymEquipment;if(!state.settings.homeEquipment)state.settings.homeEquipment=defaultState().settings.homeEquipment;upgradeSavedHomeWeekly();render();intervalId=setInterval(refreshTimers,1000);if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});if(state.activeCardio?.gpsEnabled&&!state.activeCardio.pausedAt)startGPS()}
 /* Dashboard, programs, exercise library, live training */
 const activeProgram=()=>state.programs.find(p=>p.id===state.settings.selectedProgramId)||null;
 function nextSession(){const p=activeProgram();if(!p?.sessions?.length)return null;if(state.settings.scheduleMode==='flex')return {program:p,session:p.sessions[(state.settings.pointer||0)%p.sessions.length],index:(state.settings.pointer||0)%p.sessions.length};let wd=dayOfWeek();if(p.id.startsWith(HOME_WEEKLY_PREFIX)){const completed=new Set(weekWorkouts().filter(w=>w.programId===p.id&&validSets(w)>0).map(w=>w.sessionId));for(let offset=0;offset<=7;offset++){const target=(wd+offset)%7;const ss=p.sessions.find(s=>num(s.weekday,-1)===target&&(wd+offset>=7||!completed.has(s.id)));if(ss)return {program:p,session:ss,index:p.sessions.indexOf(ss),...(offset?{inDays:offset}:{})}}}let assigned=p.sessions.find(s=>num(s.weekday,-1)===wd);if(assigned)return {program:p,session:assigned,index:p.sessions.indexOf(assigned)};for(let i=1;i<=7;i++){const target=(wd+i)%7,ss=p.sessions.find(s=>num(s.weekday,-1)===target);if(ss)return {program:p,session:ss,index:p.sessions.indexOf(ss),inDays:i}}return {program:p,session:p.sessions[0],index:0}}
@@ -257,7 +320,7 @@ function cardioPage(){const c=state.activeCardio,record=[...state.cardioSessions
 <div class="card" style="margin-top:16px"><div class="card-head"><h3>Distance progression</h3><span class="tag">Last 8 sessions</span></div>${record.length?sparkSVG(record.slice(0,8).reverse().map(x=>x.distanceKm),'#d2f76c'):empty('↗','Nothing to chart','Finish cardio sessions to build your distance chart.')}</div>`}
 function routeSVG(route){if(!route?.length)return `<div class="gps-map" style="display:grid;place-items:center;margin-top:14px"><span class="micro">No route coordinates recorded</span></div>`;let lats=route.map(x=>x.lat),lons=route.map(x=>x.lon),minLat=Math.min(...lats),maxLat=Math.max(...lats),minLon=Math.min(...lons),maxLon=Math.max(...lons);let pts=route.map(x=>[10+(x.lon-minLon)/(maxLon-minLon||1)*580,170-(10+(x.lat-minLat)/(maxLat-minLat||1)*150)]).map(x=>x.join(',')).join(' ');return `<div class="gps-map" style="margin-top:12px"><svg viewBox="0 0 600 180" preserveAspectRatio="xMidYMid meet"><polyline points="${pts}" stroke="#d2f76c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="${pts.split(' ').at(-1).split(',')[0]}" cy="${pts.split(' ').at(-1).split(',')[1]}" r="7" fill="#ff663d"/></svg></div><div class="micro" style="margin-top:5px">Route shape only — no map tiles or internet service.</div>`}
 function sleepPage(){const all=[...state.sleepRecords].sort((a,b)=>b.date.localeCompare(a.date)),last=all[0],week=all.filter(x=>new Date(x.date).getTime()>Date.now()-7*864e5);return `<div class="page-header"><div><h1>Rest. <span class="accent">Rebuild.</span></h1><p class="subtitle">Sleep is part of the training.</p></div><div class="page-actions">${action('sleep-quick','＋ Quick log','btn primary')}${action('sleep-detailed','Detailed log','btn')}</div></div><div class="grid cols-3">${metric('LAST NIGHT',last?f(last.durationHours)+' <span>hours</span>':'—','Latest sleep record')}${metric('7-DAY AVERAGE',week.length?f(avg(week.map(x=>x.durationHours)))+' <span>hours</span>':'—',`${week.length} records in last 7 days`)}${metric('SLEEP QUALITY',last?f(last.quality,0)+' <span>/ 5</span>':'—','Latest self-rating')}</div><div class="split" style="margin-top:16px"><div class="card"><div class="card-head"><h3>Sleep duration</h3><span class="tag">Recent entries</span></div>${all.length?sparkSVG(all.slice(0,12).reverse().map(x=>x.durationHours),'#d2f76c'):empty('☾','No sleep data yet','Log your sleep to identify your patterns.')}</div><div class="card"><div class="card-head"><h3>Sleep quality</h3><span class="tag">1–5 scale</span></div>${all.length?bars(all.slice(0,7).reverse().map(x=>x.quality),all.slice(0,7).reverse().map(x=>dateFmt(x.date,{weekday:'short'}))):empty('☾','No quality ratings','Sleep quality ratings will appear here.')}</div></div><div class="card" style="margin-top:16px"><div class="card-head"><h3>Sleep history</h3><span class="tag">${all.length} entries</span></div>${all.length?all.map(x=>`<div class="list-item"><div><div class="main-line">${dateFmt(x.date,{weekday:'short',month:'short',day:'numeric'})} — ${f(x.durationHours)} hours</div><div class="sub-line">Quality ${e(x.quality)}/5 ${x.bedtime?'· '+e(x.bedtime)+' to '+e(x.wakeup):''}${x.awakenings?' · '+e(x.awakenings)+' awakenings':''}${x.naps?' · '+e(x.naps)+' min nap':''}${x.notes?' · '+e(limit(x.notes,55)):''}</div></div><div class="row">${action('sleep-edit','Edit','btn small',`data-id="${e(x.id)}"`)}${action('sleep-delete','×','btn small danger',`data-id="${e(x.id)}"`)}</div></div>`).join(''):empty('☾','No sleep entries','Use quick logging or fill in detailed sleep information.')}</div>`}
-function settingsPage(){const s=state.settings;return `<div class="page-header"><div><h1>App <span class="accent">Settings</span></h1><p class="subtitle">Your data stays yours. Cloud sync is optional.</p></div></div>${window.FORGE_SYNC?.panelHTML?.()||'<div class="card"><h3>Cloud synchronization</h3><p>Loading optional cloud integration…</p></div>'}<div class="split"><div class="card"><div class="card-head"><h3>Training preferences</h3><span class="tag">Personal defaults</span></div><form data-form="settings"><div class="form-grid">${field('days','Default workout days/week',s.days,'number','min="1" max="7"')}${selectField('experience','Experience',['beginner','intermediate','advanced'].map(x=>[x,cap(x)]),s.experience)}${selectField('scheduleMode','Program schedule',[['flex','Flexible sequence'],['fixed','Fixed weekdays']],s.scheduleMode)}${selectField('environment','Default environment',[['gym','Gym'],['home','Home']],s.environment)}${field('restSeconds','Rest timer (seconds)',s.restSeconds,'number','min="0" max="600"')}</div><div class="modal-actions"><button type="submit" class="btn primary">Save preferences</button></div></form></div><div class="card"><div class="card-head"><h3>Data safety</h3><span class="tag ${persistent?'lime':'red'}">${persistent?'LOCAL STORAGE READY':'STORAGE UNAVAILABLE'}</span></div><div class="info-box">Your records are saved in this browser's IndexedDB. Clearing browser/site data or removing an app may delete them. Export backups regularly and keep them somewhere safe.</div><div class="stack" style="margin-top:15px">${action('backup-export','↓ Export complete JSON backup','btn full primary')}${action('backup-import','↑ Restore from JSON backup','btn full')}${action('csv-all','↓ Export data to CSV…','btn full')}${action('backup-help','Backup and install instructions','btn full ghost')}</div></div></div>
+function settingsPage(){const s=state.settings;return `<div class="page-header"><div><h1>App <span class="accent">Settings</span></h1><p class="subtitle">Your data stays yours. Cloud sync is optional.</p></div></div>${window.FORGE_SYNC?.panelHTML?.()||'<div id="forge-sync-panel" class="card"><h3>Cloud synchronization</h3><p>Loading optional cloud integration…</p></div>'}<div class="split"><div class="card"><div class="card-head"><h3>Training preferences</h3><span class="tag">Personal defaults</span></div><form data-form="settings"><div class="form-grid">${field('days','Default workout days/week',s.days,'number','min="1" max="7"')}${selectField('experience','Experience',['beginner','intermediate','advanced'].map(x=>[x,cap(x)]),s.experience)}${selectField('scheduleMode','Program schedule',[['flex','Flexible sequence'],['fixed','Fixed weekdays']],s.scheduleMode)}${selectField('environment','Default environment',[['gym','Gym'],['home','Home']],s.environment)}${field('restSeconds','Rest timer (seconds)',s.restSeconds,'number','min="0" max="600"')}</div><div class="modal-actions"><button type="submit" class="btn primary">Save preferences</button></div></form></div><div class="card"><div class="card-head"><h3>Data safety</h3><span class="tag ${persistent?'lime':'red'}">${persistent?'LOCAL STORAGE READY':'STORAGE UNAVAILABLE'}</span></div><div class="info-box">Your records are saved in this browser's IndexedDB. Clearing browser/site data or removing an app may delete them. Export backups regularly and keep them somewhere safe.</div><div class="stack" style="margin-top:15px">${action('backup-export','↓ Export complete JSON backup','btn full primary')}${action('backup-import','↑ Restore from JSON backup','btn full')}${action('csv-all','↓ Export data to CSV…','btn full')}${action('backup-help','Backup and install instructions','btn full ghost')}</div></div></div>
 <div class="split" style="margin-top:16px"><div class="card"><div class="card-head"><h3>Gym equipment</h3><span class="tag">Customize</span></div><div class="grid cols-2">${EQUIPMENT.map(x=>`<label class="check-row"><input type="checkbox" data-equipment="gym" value="${e(x)}" ${s.gymEquipment.includes(x)?'checked':''}><span>${e(x)}</span></label>`).join('')}</div></div><div class="card"><div class="card-head"><h3>Home equipment</h3><span class="tag">Customize</span></div><div class="grid cols-2">${EQUIPMENT.map(x=>`<label class="check-row"><input type="checkbox" data-equipment="home" value="${e(x)}" ${s.homeEquipment.includes(x)?'checked':''}><span>${e(x)}</span></label>`).join('')}</div></div></div>
 <div class="card" style="margin-top:16px"><div class="card-head"><h3>App information</h3></div><div class="row between"><span>Version</span><span class="tag">1.5.0</span></div><div class="divider"></div><div class="row between"><span>Cloud synchronization</span><span class="tag">Optional • Private</span></div><div class="divider"></div><div class="row between"><span>Personal data</span><span class="tag">Local + optional cloud</span></div><div class="divider"></div><div class="row between"><span>Backend / paid APIs</span><span class="tag">Free Spark only</span></div><div class="divider"></div><div class="micro">FORGE uses metric units and includes built-in reference food/exercise data. The interface and workout generator use no external services.</div></div>`}
 const pages={home:homePage,workout:workoutPage,programs:programsPage,exercises:exercisesPage,progress:progressPage,analytics:analyticsPage,nutrition:nutritionPage,cardio:cardioPage,sleep:sleepPage,settings:settingsPage};
@@ -334,8 +397,29 @@ function byId(id,arr){return arr.find(x=>x.id===id)}
 function editActiveSet(btn){const w=state.activeWorkout,x=w?.exercises.find(x=>x.uid===btn.dataset.ex),s=x?.sets.find(s=>s.id===btn.dataset.set);return {w,x,s}}
 function chooseSession(programId,sessionId){const p=byId(programId,state.programs),ss=p?.sessions.find(x=>x.id===sessionId);if(!ss)return toast('Session not found.','error');if(state.activeWorkout)return toast('Finish or discard your current workout first.','error');update(st=>{st.activeWorkout={id:uid(),programId,sessionId,name:ss.name,startedAt:now(),restUntil:null,exercises:ss.exercises.map(pr=>sessionToActive(pr))}});navigate('workout');toast('Workout started. All changes are autosaved.')}
 function quickStart(){if(state.activeWorkout)return navigate('workout');update(st=>{st.activeWorkout={id:uid(),programId:null,sessionId:null,name:'Freestyle Workout',startedAt:now(),restUntil:null,exercises:[]}});navigate('workout')}
-function setDone(btn,skip=false){const {w,x,s}=editActiveSet(btn);if(!s)return;if(skip){s.skipped=!s.skipped;s.complete=false}else{if(!s.complete){const ex=exercise(x.exerciseId);if(ex.track==='time'){if(num(s.durationSec)<=0)return toast('Enter a hold duration above zero.','error')}else if(num(s.reps)<1)return toast('Enter at least one repetition.','error');if(ex.track==='weight'&&num(s.weight)<0)return toast('Weight cannot be negative.','error')}s.complete=!s.complete;s.skipped=false;if(s.complete&&num(x.restSec)>0)w.restUntil=Date.now()+num(x.restSec)*1000}save();render()}
-function finishWorkout(){const w=state.activeWorkout;if(!w)return;if(!validSets(w)){if(!confirm('No completed working sets were logged. Save this workout anyway?'))return}const completed={...structuredClone(w),finishedAt:w.originalFinishedAt||now(),durationSec:w.originalDurationSec??Math.max(0,Math.round((Date.now()-new Date(w.startedAt).getTime())/1000))};delete completed.restUntil;delete completed.editOriginalId;delete completed.originalFinishedAt;delete completed.originalDurationSec;if(!confirm(`Finish "${w.name}" and save ${validSets(w)} completed sets?`))return;update(s=>{if(w.editOriginalId){let idx=s.workouts.findIndex(x=>x.id===w.editOriginalId);if(idx>=0)s.workouts[idx]=completed;else s.workouts.push(completed)}else s.workouts.push(completed);if(!w.editOriginalId&&s.settings.scheduleMode==='flex'&&s.settings.selectedProgramId===w.programId){const p=activeProgram();if(p&&p.sessions[s.settings.pointer%p.sessions.length]?.id===w.sessionId)s.settings.pointer=(s.settings.pointer+1)%p.sessions.length}s.activeWorkout=null});navigate('workout');toast('Workout saved to history. Strong work.')}
+const workoutLimits={
+  reps:[0,100000,1],durationSec:[0,100000,1],weight:[0,100000,0.5],
+  assisted:[0,100000,0.5],restSec:[0,600,1],rpe:[1,10,0.5],rir:[0,10,1]
+};
+function fieldError(key,value){
+  if(value==null||value==='')return '';
+  const [min,max,step]=workoutLimits[key];
+  return typeof value==='number'&&Number.isFinite(value)&&value>=min&&value<=max&&Number.isInteger(value/step)
+    ? '' : key.toUpperCase()+' must be '+min+'–'+max+' in steps of '+step+'.';
+}
+function checkSet(x,set){
+  for(const key of Object.keys(workoutLimits)){
+    const message=fieldError(key,key==='restSec'?x.restSec:set[key]);
+    if(message){toast(message,'error');return false;}
+  }
+  const timed=exercise(x.exerciseId).track==='time';
+  if(num(timed?set.durationSec:set.reps)<=0){
+    toast(timed?'Enter a positive duration.':'Enter at least one repetition.','error');return false;
+  }
+  return true;
+}
+function setDone(btn,skip=false){const {w,x,s}=editActiveSet(btn);if(!s)return;if(!skip&&!s.complete&&!checkSet(x,s))return;if(skip){s.skipped=!s.skipped;s.complete=false}else{s.complete=!s.complete;s.skipped=false;if(s.complete&&num(x.restSec)>0)w.restUntil=Date.now()+num(x.restSec)*1000}save();render()}
+function finishWorkout(){const w=state.activeWorkout;if(!w)return;for(const x of w.exercises)for(const set of x.sets)if(set.complete&&!set.skipped&&!checkSet(x,set))return;if(!validSets(w)){if(!confirm('No completed working sets were logged. Save this workout anyway?'))return}const completed={...structuredClone(w),finishedAt:w.originalFinishedAt||now(),durationSec:w.originalDurationSec??Math.max(0,Math.round((Date.now()-new Date(w.startedAt).getTime())/1000))};delete completed.restUntil;delete completed.editOriginalId;delete completed.originalFinishedAt;delete completed.originalDurationSec;if(!confirm(`Finish "${w.name}" and save ${validSets(w)} completed sets?`))return;update(s=>{if(w.editOriginalId){let idx=s.workouts.findIndex(x=>x.id===w.editOriginalId);if(idx>=0)s.workouts[idx]=completed;else s.workouts.push(completed)}else s.workouts.push(completed);if(!w.editOriginalId&&s.settings.scheduleMode==='flex'&&s.settings.selectedProgramId===w.programId){const p=activeProgram();if(p&&p.sessions[s.settings.pointer%p.sessions.length]?.id===w.sessionId)s.settings.pointer=(s.settings.pointer+1)%p.sessions.length}s.activeWorkout=null});navigate('workout');toast('Workout saved to history. Strong work.')}
 function btnClick(ev){const b=ev.target.closest('[data-action]');if(!b)return;let a=b.dataset.action,id=b.dataset.id,programId=b.dataset.program,sessionId=b.dataset.session;const p=byId(programId,state.programs);switch(a){
 case 'nav':navigate(b.dataset.page);break;case 'go-home':navigate('home');break;case 'open-settings':navigate('settings');break;case 'mobile-more':showModal(`<h2>Explore FORGE</h2><p class="modal-intro">All your training tools in one place.</p><div class="grid cols-2">${NAV.map(n=>action('nav',n[1]+' '+n[2],'btn',`data-page="${n[0]}"`)).join('')}</div><div class="modal-actions">${action('close-modal','Close','btn')}</div>`);break;case 'overlay':if(ev.target===b)closeModal();break;case 'close-modal':closeModal();break;
 case 'home-weekly':activateHomeWeekly();break;case 'generate-program':generateDialog();break;case 'create-program':programDialog();break;case 'program-view':view.programId=id;render();break;case 'program-back':delete view.programId;render();break;case 'program-edit':programDialog(id);break;case 'program-session-add':sessionDialog(id,'');break;case 'program-activate':update(s=>{s.settings.selectedProgramId=id;s.settings.pointer=0});toast('Active program updated.');break;
@@ -389,7 +473,12 @@ case 'program-generate':{let days=requiredNumber('days',1,7),duration=requiredNu
 case 'program-save':{let name=String(d.name||'').trim();if(!name)throw new Error('Program name is required.');if(d.id){update(s=>Object.assign(byId(d.id,s.programs),{name:name.slice(0,90),description:String(d.description||''),environment:d.environment}))}else{let p={id:uid(),name:name.slice(0,90),description:String(d.description||''),environment:d.environment,createdAt:now(),sessions:[]};update(s=>{s.programs.push(p);if(!s.settings.selectedProgramId)s.settings.selectedProgramId=p.id});view.programId=p.id}closeModal();render();break}
 case 'session-save':saveSession(form);break;
 case 'exercise-save':{let name=String(d.name||'').trim();if(!name)throw new Error('Exercise name required.');const x={id:d.id||uid(),name:name.slice(0,90),primary:d.primary,secondary:String(d.secondary||''),equipment:d.equipment,kind:d.kind,track:d.track,difficulty:d.difficulty,instructions:String(d.instructions||''),custom:true};update(s=>{if(d.id)Object.assign(byId(d.id,s.exercises),x);else s.exercises.push(x)});closeModal();render();toast('Custom exercise saved.');break}
-case 'body-save':{const r={id:d.id||uid(),date:d.date};let supplied=0;['weight','bodyFat','chest','waist','arms','shoulders','hips','thighs'].forEach(k=>{if(d[k]!==''&&d[k]!=null){let v=Number(d[k]);if(!Number.isFinite(v)||v<0||v>(k==='bodyFat'?100:500))throw new Error(`Invalid ${k} measurement.`);r[k]=v;supplied++}});if(!supplied)throw new Error('Enter at least one measurement.');update(s=>{if(d.id)Object.assign(byId(d.id,s.bodyRecords),r);else s.bodyRecords.push(r)});closeModal();render();toast('Measurement saved.');break}
+case 'body-save':{const r={id:d.id||uid(),date:d.date};let supplied=0;bodyFields.forEach(k=>{if(d[k]!==''&&d[k]!=null){let v=Number(d[k]);if(!Number.isFinite(v)||v<0||v>(k==='bodyFat'?100:500))throw new Error(`Invalid ${k} measurement.`);r[k]=v;supplied++}});if(!supplied)throw new Error('Enter at least one measurement.');update(s=>{if(d.id){
+  const previous=byId(d.id,s.bodyRecords);
+  if(!previous)throw Error('Measurement no longer exists.');
+  for(const key of bodyFields)if(d[key]==='')delete previous[key];
+  Object.assign(previous,r);
+}else s.bodyRecords.push(r)});closeModal();render();toast('Measurement saved.');break}
 case 'goal-save':{let v=requiredNumber('target',.01,1000000);if(!String(d.name||'').trim())throw new Error('Give your goal a name.');update(s=>s.goals.push({id:uid(),name:d.name.trim().slice(0,90),metric:d.metric,exerciseId:d.exerciseId,target:v}));closeModal();render();break}
 case 'nutrition-barcode':void handleNutritionScan('barcode',d.barcode);break;
 case 'nutrition-photo-save':case 'nutrition-label-save':saveSmartNutrition(type,d,requiredNumber);break;
@@ -398,10 +487,29 @@ case 'food-save':{let foodItem={id:d.id||uid(),name:String(d.name||'').trim().sl
 case 'nutrition-target-save':{let calories=requiredNumber('calories',1,20000),protein=requiredNumber('protein',1,1000);update(s=>s.settings.targets={calories,protein});closeModal();render();break}
 case 'cardio-save':{let minutes=requiredNumber('minutes',.1,100000),distanceKm=requiredNumber('distanceKm',0,100000);let old=byId(d.id,state.cardioSessions);let v={id:d.id||uid(),date:d.date,type:d.type,distanceKm,durationSec:Math.round(minutes*60),notes:String(d.notes||'').slice(0,2000),createdAt:old?.createdAt||new Date(d.date+'T12:00:00').toISOString(),finishedAt:old?.finishedAt||new Date(d.date+'T12:00:00').toISOString(),mode:old?.mode||'manual',route:old?.route||[]};update(s=>{if(d.id)Object.assign(byId(d.id,s.cardioSessions),v);else s.cardioSessions.push(v)});closeModal();render();toast('Cardio session saved.');break}
 case 'sleep-save':{let hours;if(d.mode==='detailed'){let b=d.bedtime.split(':').map(Number),w=d.wakeup.split(':').map(Number),mins=(w[0]*60+w[1])-(b[0]*60+b[1]);if(mins<=0)mins+=1440;hours=round(mins/60,2)}else hours=requiredNumber('durationHours',.1,24);let record={id:d.id||uid(),date:d.date,durationHours:hours,quality:requiredNumber('quality',1,5),bedtime:d.mode==='detailed'?d.bedtime:'',wakeup:d.mode==='detailed'?d.wakeup:'',awakenings:d.mode==='detailed'?num(d.awakenings):0,naps:d.mode==='detailed'?num(d.naps):0,notes:d.mode==='detailed'?String(d.notes||''):''};update(s=>{if(d.id)Object.assign(byId(d.id,s.sleepRecords),record);else s.sleepRecords.push(record)});closeModal();render();toast('Sleep saved.');break}
-case 'settings':{let days=requiredNumber('days',1,7),rest=requiredNumber('restSeconds',0,600);update(s=>{Object.assign(s.settings,{days,restSeconds:rest,experience:d.experience,environment:d.environment,scheduleMode:d.scheduleMode})});toast('Preferences saved.');break}
+case 'settings':{let days=requiredNumber('days',1,7),rest=requiredNumber('restSeconds',0,600);if(!Number.isInteger(days)||!Number.isInteger(rest))throw Error('Enter whole days and seconds.');
+  for(const field of form.elements)delete field.dataset.dirty;
+  update(s=>{Object.assign(s.settings,{days,restSeconds:rest,experience:d.experience,environment:d.environment,scheduleMode:d.scheduleMode})});toast('Preferences saved.');break}
 }}catch(err){toast(err.message||'Unable to save entry.','error')}}
-function onInput(ev){const el=ev.target;if(el.id==='picker-search'){const q=el.value.trim().toLowerCase();$$('.picker-result').forEach(x=>x.classList.toggle('hide',!x.dataset.label.includes(q)));return}if(el.id==='food-select-search'){const q=el.value.trim().toLowerCase();$$('#foodId option').forEach(x=>x.hidden=!x.textContent.toLowerCase().includes(q));return}if(el.id==='food-list-search'){const q=el.value.trim().toLowerCase();$$('.food-result').forEach(x=>x.classList.toggle('hide',!x.dataset.label.includes(q)));return}if(el.dataset.field&&el.dataset.ex){const x=state.activeWorkout?.exercises.find(x=>x.uid===el.dataset.ex);if(!x)return;let item=el.dataset.set?x.sets.find(s=>s.id===el.dataset.set):x;if(!item)return;const key=el.dataset.field;let val=el.value;if(['reps','weight','durationSec','assisted','restSec','rpe','rir'].includes(key)){if(val!==''){let v=Number(val);if(!Number.isFinite(v)||v<0||v>100000)return;val=v}}item[key]=val;save()}}
-function onChange(ev){const el=ev.target;
+function markPreference(el){if(el.form?.dataset.form==='settings')el.dataset.dirty='1'}
+function onInput(ev){const el=ev.target;markPreference(el);if(el.id==='picker-search'){const q=el.value.trim().toLowerCase();$$('.picker-result').forEach(x=>x.classList.toggle('hide',!x.dataset.label.includes(q)));return}if(el.id==='food-select-search'){const q=el.value.trim().toLowerCase();$$('#foodId option').forEach(x=>x.hidden=!x.textContent.toLowerCase().includes(q));return}if(el.id==='food-list-search'){const q=el.value.trim().toLowerCase();$$('.food-result').forEach(x=>x.classList.toggle('hide',!x.dataset.label.includes(q)));return}if(el.dataset.field&&el.dataset.ex){const x=state.activeWorkout?.exercises.find(x=>x.uid===el.dataset.ex);if(!x)return;let item=el.dataset.set?x.sets.find(s=>s.id===el.dataset.set):x;if(!item)return;const key=el.dataset.field;let val=el.value;if(Object.hasOwn(workoutLimits,key)){
+  if(val!=='')val=Number(val);
+  const error=fieldError(key,val);
+  if(error||el.validity?.badInput){
+    el.value=item[key]??'';
+    toast(error||'Enter a valid number.','error');return;
+  }
+}else if(key!=='notes')return;
+item[key]=val;
+if(item.complete && (key==='reps'||key==='durationSec') && !(val>0)){
+  item.complete=false;
+  const row=el.closest?.('tr');
+  row?.classList.remove('done');
+  const button=row?.querySelector('[data-action="set-done"]');
+  if(button)button.textContent='○';
+}
+save()}}
+function onChange(ev){const el=ev.target;markPreference(el);
 if(el.dataset.nutritionScan){void handleNutritionScan(el.dataset.nutritionScan,el);return;}
 if(el.form?.dataset.form==='nutrition-photo-save' && ['recipe','portion'].includes(el.name)){
   const {recipe,portion}=formData(el.form);
@@ -414,8 +522,127 @@ if(el.id==='exercise-illustration-file'){handleIllustrationFile(el);return;}if(e
 const jsonBlob=(name,text,mime='application/json')=>{let url=URL.createObjectURL(new Blob([text],{type:mime+';charset=utf-8'}));let a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000)};
 function exportBackup(){const data={app:'FORGE',schemaVersion:1,exportedAt:now(),data:structuredClone(state),exerciseIllustrations:structuredClone(exerciseIllustrations)};jsonBlob(`forge-backup-${day()}.json`,JSON.stringify(data,null,2));toast('Complete backup downloaded. Store it outside this browser.')}
 const backupArrays=['exercises','favorites','programs','workouts','bodyRecords','goals','foodsCustom','foodFavorites','savedMeals','foodLogs','cardioSessions','sleepRecords'];
-function validateBackup(doc){if(!doc||doc.app!=='FORGE'||doc.schemaVersion!==1||!doc.data||typeof doc.data!=='object'||doc.data.schemaVersion!==1)throw new Error('This is not a compatible FORGE v1 backup.');const st=doc.data;for(let key of backupArrays)if(!Array.isArray(st[key]))throw new Error('Missing or invalid section: '+key);if(!st.settings||typeof st.settings!=='object'||!Array.isArray(st.settings.gymEquipment)||!Array.isArray(st.settings.homeEquipment))throw new Error('Backup settings are incomplete.');if(st.activeWorkout!==null&&st.activeWorkout!==undefined&&(!Array.isArray(st.activeWorkout.exercises)||typeof st.activeWorkout.startedAt!=='string'))throw new Error('Invalid active workout.');if(st.activeCardio!==null&&st.activeCardio!==undefined&&!Array.isArray(st.activeCardio.route))throw new Error('Invalid active cardio.');for(let w of st.workouts)if(!Array.isArray(w.exercises)||typeof w.id!=='string')throw new Error('Workout record structure invalid.');if(st.programs.some(p=>!Array.isArray(p.sessions)))throw new Error('Program structure invalid.');for(let [key,arr] of Object.entries(st))if(backupArrays.includes(key)&&arr.length>100000)throw new Error('Backup section too large.');return {...defaultState(),...st,settings:{...defaultState().settings,...st.settings,targets:{...defaultState().settings.targets,...st.settings.targets}}}}
-async function handleImport(ev){const file=ev.target.files?.[0];ev.target.value='';if(!file)return;if(file.size>30*1024*1024)return toast('Backup too large (limit 30 MB).','error');try{let raw=await file.text(),doc=JSON.parse(raw),incoming=validateBackup(doc),images=Object.hasOwn(doc,'exerciseIllustrations')?cleanIllustrations(doc.exerciseIllustrations):null;if(!confirm(`Restore backup from ${dateFmt(doc.exportedAt,{year:'numeric',month:'short',day:'numeric'})}? This REPLACES ALL current app records and settings. Export your current data first if you want to keep it.`))return;if(images){if(illustrationBusy)throw Error('Finish the illustration upload first.');illustrationBusy=true;try{await persistIllustrations(images)}finally{illustrationBusy=false;}}stopGPS();state=incoming;save();window.FORGE_SYNC?.onBackupRestored?.();navigate('home');toast('Backup restored. Check your workout and body history.');if(state.activeCardio?.gpsEnabled&&!state.activeCardio.pausedAt)startGPS()}catch(err){toast('Import failed: '+err.message,'error')}}
+const bodyFields=['weight','bodyFat','chest','waist','arms','shoulders','hips','thighs'];
+function validateBackup(doc){
+  const check=(ok,where)=>{if(!ok)throw Error('Invalid backup: '+where)};
+  const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+  const text=x=>typeof x==='string'&&x.trim().length>0;
+  const id=x=>text(x)&&x.length<512&&!x.includes('::')&&!['__proto__','constructor','prototype'].includes(x);
+  const number=(x,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isFinite(x)&&x>=min&&x<=max;
+  const whole=(x,min,max)=>Number.isInteger(x)&&number(x,min,max);
+  const date=x=>text(x)&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
+  const timestamp=x=>text(x)&&date(x.slice(0,10))&&Number.isFinite(Date.parse(x));
+  const rows=(items,where,key='id')=>{
+    check(Array.isArray(items)&&items.length<=100000,where);
+    const seen=new Set();
+    for(const row of items){
+      const k=key?row?.[key]:row;
+      check((!key||object(row))&&id(k)&&!seen.has(k),where+' ID or duplicate');
+      seen.add(k);
+    }
+    return items;
+  };
+  check(doc?.app==='FORGE'&&doc.schemaVersion===1&&object(doc.data)&&doc.data.schemaVersion===1,'expected FORGE v1');
+  const st=doc.data,defaults=defaultState();
+  for(const key of backupArrays)rows(st[key],key,['favorites','foodFavorites'].includes(key)?null:'id');
+  check(object(st.settings)&&(!Object.hasOwn(st.settings,'targets')||object(st.settings.targets)),'settings');
+  for(const key of ['gymEquipment','homeEquipment'])rows(st.settings[key],key,null);
+  const prefs={...defaults.settings,...st.settings,targets:{...defaults.settings.targets,...st.settings.targets}};
+  check(whole(prefs.days,1,7)&&whole(prefs.pointer,0)&&whole(prefs.restSeconds,0,600)&&
+    ['fixed','flex'].includes(prefs.scheduleMode)&&['home','gym'].includes(prefs.environment)&&
+    ['beginner','intermediate','advanced'].includes(prefs.experience)&&
+    (prefs.selectedProgramId==null||id(prefs.selectedProgramId))&&
+    number(prefs.targets.calories,1,20000)&&number(prefs.targets.protein,1,1000),'preferences or targets');
+  for(const x of st.exercises)check(text(x.name)&&text(x.primary)&&text(x.equipment)&&
+    ['weight','bodyweight','assisted','time'].includes(x.track)&&text(x.kind),'exercise');
+  for(const p of st.programs){
+    check(text(p.name)&&['home','gym'].includes(p.environment),'program');
+    for(const session of rows(p.sessions,'sessions')){
+      check(text(session.name)&&whole(session.weekday,0,6),'session');
+      for(const x of rows(session.exercises,'session exercises','uid'))
+        check(id(x.exerciseId)&&whole(x.sets,1,12)&&whole(x.reps,1,300)&&number(x.rest,0,600),'prescription');
+    }
+  }
+  function workout(w,active){
+    check(object(w)&&id(w.id)&&text(w.name)&&timestamp(w.startedAt)&&
+      (w.restUntil==null||number(w.restUntil))&&(w.editOriginalId==null||id(w.editOriginalId))&&
+      (active||(timestamp(w.finishedAt)&&number(w.durationSec))),'workout');
+    for(const x of rows(w.exercises,'workout exercises','uid')){
+      check(id(x.exerciseId)&&!fieldError('restSec',x.restSec),'exercise or rest');
+      for(const set of rows(x.sets,'sets')){
+        check((number(set.reps)||number(set.durationSec)||set.reps===''||set.durationSec==='')&&typeof set.complete==='boolean'&&typeof set.skipped==='boolean'&&!(set.complete&&set.skipped),'set flags');
+        for(const key of Object.keys(workoutLimits))check(!fieldError(key,set[key]),'set '+key);
+        if(set.complete)check(set.reps>0||set.durationSec>0,'completed set');
+      }
+    }
+  }
+  for(const w of st.workouts)workout(w,false);
+  if(st.activeWorkout!=null)workout(st.activeWorkout,true);
+  for(const x of st.bodyRecords){
+    check(date(x.date)&&bodyFields.some(k=>x[k]!=null),'body measurement');
+    for(const k of bodyFields)if(x[k]!=null)check(number(x[k],0,k==='bodyFat'?100:500),'body '+k);
+  }
+  for(const g of st.goals)check(text(g.name)&&number(g.target,0.01)&&
+    ['weight','reps','e1rm','workouts','cardio'].includes(g.metric),'goal');
+  const macros=['kcal','protein','carbs','fat'];
+  function foodRecord(f){
+    check(object(f)&&text(f.name)&&['g','ml','serving'].includes(f.unit)&&number(f.serving,0.001)&&
+      macros.every(k=>number(f[k])),'food or snapshot');
+  }
+  function line(x){
+    check(object(x)&&id(x.foodId)&&number(x.amount,0.001)&&['g','ml','serving'].includes(x.unit),'meal item');
+    if(x.snapshot!=null)foodRecord(x.snapshot);
+    if(x.smart!=null){
+      check(object(x.smart)&&object(x.smart.range)&&x.snapshot&&['photo','barcode','label'].includes(x.smart.source),'estimate');
+      for(const key of macros){
+        const bounds=x.smart.range[key];
+        check(Array.isArray(bounds)&&bounds.length===2&&number(bounds[0])&&number(bounds[1],bounds[0]),'estimate '+key);
+      }
+    }
+  }
+  for(const food of st.foodsCustom)foodRecord(food);
+  for(const x of st.foodLogs){check(date(x.date)&&text(x.meal),'food log');line(x);}
+  for(const x of st.savedMeals){
+    check(text(x.name)&&Array.isArray(x.items)&&x.items.length<=100000,'saved meal');
+    x.items.forEach(line);
+  }
+  function cardio(c,active){
+    check(object(c)&&id(c.id)&&text(c.type)&&number(c.distanceKm)&&Array.isArray(c.route)&&
+      (c.gpsEnabled==null||typeof c.gpsEnabled==='boolean')&&(c.pausedAt==null||timestamp(c.pausedAt))&&
+      (active?timestamp(c.startedAt)&&number(c.pauseMs):date(c.date)&&number(c.durationSec)),'cardio');
+    const point=p=>object(p)&&number(p.lat,-90,90)&&number(p.lon,-180,180)&&number(p.t);
+    check(c.route.every(point)&&(c.lastPoint==null||point(c.lastPoint)),'GPS point');
+  }
+  for(const c of st.cardioSessions)cardio(c,false);
+  if(st.activeCardio!=null)cardio(st.activeCardio,true);
+  for(const x of st.sleepRecords)check(date(x.date)&&number(x.durationHours,0.01,24)&&number(x.quality,1,5),'sleep');
+  if(Object.hasOwn(doc,'exerciseIllustrations'))cleanIllustrations(doc.exerciseIllustrations);
+  return {...defaults,...st,settings:prefs};
+}
+async function handleImport(ev){
+  const file=ev.target.files?.[0];ev.target.value='';
+  if(!file)return;
+  if(file.size>30*1024*1024)return toast('Backup too large (limit 30 MB).','error');
+  const sync=window.FORGE_SYNC;
+  let locked=false;
+  try{
+    const doc=JSON.parse(await file.text()),incoming=validateBackup(doc);
+    const images=Object.hasOwn(doc,'exerciseIllustrations')?Object.assign(Object.create(null),doc.exerciseIllustrations):null;
+    if(!confirm('Restore backup from '+dateFmt(doc.exportedAt,{year:'numeric',month:'short',day:'numeric'})+
+      '? This REPLACES current records and settings. Export your current data first.'))return;
+    if(sync){sync.beginRestore();locked=true;}
+    await replaceLocal(incoming,images);
+    stopGPS();navigate('home');
+    if(state.activeCardio?.gpsEnabled&&!state.activeCardio.pausedAt)startGPS();
+    try{
+      await sync?.onBackupRestored();
+      toast('Backup restored locally. Check your workout and body history.');
+    }catch{
+      toast('Backup restored locally. Sync paused. Review before reconnecting.','error');
+    }
+  }catch(err){toast('Import failed: '+err.message,'error')}
+  finally{if(locked)sync.endRestore()}
+}
 function csvEscape(value){if(value==null)return '';let s=String(value);return /[",\n\r]/.test(s)?'"'+s.replaceAll('"','""')+'"':s}
 function makeCSV(rows){const keys=[...new Set(rows.flatMap(x=>Object.keys(x)))];if(!keys.length)return 'No records\n';return [keys.join(','),...rows.map(row=>keys.map(k=>csvEscape(row[k])).join(','))].join('\r\n')}
 function downloadCSV(kind){let data=[];switch(kind){case 'workouts':data=state.workouts.flatMap(w=>w.exercises.flatMap(x=>x.sets.map(s=>({sessionId:w.id,session:w.name,date:w.finishedAt,durationSec:w.durationSec,exercise:exercise(x.exerciseId).name,type:exercise(x.exerciseId).track,completed:s.complete,skipped:s.skipped,reps:s.reps,weightKg:s.weight,assistanceKg:s.assisted,holdSeconds:s.durationSec,rpe:s.rpe,rir:s.rir,notes:x.notes}))));break;case 'body':data=state.bodyRecords.map(x=>({...x}));break;case 'food':data=state.foodLogs.map(x=>{
@@ -426,7 +653,7 @@ function downloadCSV(kind){let data=[];switch(kind){case 'workouts':data=state.w
 function csvDialog(){showModal(`<h2>Export data to CSV</h2><p class="modal-intro">Choose a category to download. For full restoration, use the JSON backup instead.</p><div class="grid cols-2">${[['workouts','Workout sets'],['body','Body measurements'],['food','Nutrition log'],['cardio','Cardio sessions'],['sleep','Sleep records'],['programs','Training programs']].map(([k,l])=>action('csv-type','↓ '+l,'btn',`data-type="${k}"`)).join('')}</div><div class="modal-actions">${action('close-modal','Close','btn')}</div>`) }
 function kmBetween(a,b){const r=6371,rad=Math.PI/180,dlat=(b.lat-a.lat)*rad,dlon=(b.lon-a.lon)*rad;const h=Math.sin(dlat/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dlon/2)**2;return 2*r*Math.asin(Math.min(1,Math.sqrt(h)))}
 function stopGPS(){if(gpsWatch!=null&&navigator.geolocation){navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null}}
-function startGPS(){if(!state.activeCardio?.gpsEnabled||state.activeCardio.pausedAt)return;if(!navigator.geolocation){toast('GPS unavailable. The timer will continue; enter distance when finishing.','error');return}if(gpsWatch!=null)stopGPS();gpsWatch=navigator.geolocation.watchPosition(pos=>{let c=state.activeCardio;if(!c||c.pausedAt)return;if(pos.coords.accuracy>80)return;let x={lat:pos.coords.latitude,lon:pos.coords.longitude,t:pos.timestamp,accuracy:pos.coords.accuracy};if(c.lastPoint){let d=kmBetween(c.lastPoint,x),elapsed=(x.t-c.lastPoint.t)/1000;if(d<.005)return;if(elapsed<=0||d/(elapsed/3600)>50)return;c.distanceKm=round(c.distanceKm+d,4)}c.route.push(x);c.lastPoint=x;save();if(screen==='cardio'&&document.visibilityState==='visible')render()},err=>{stopGPS();toast('GPS unavailable: '+err.message+'. Time tracking continues.','error')},{enableHighAccuracy:true,maximumAge:5000,timeout:18000})}
+function startGPS(){if(!state.activeCardio?.gpsEnabled||state.activeCardio.pausedAt)return;if(!navigator.geolocation){toast('GPS unavailable. The timer will continue; enter distance when finishing.','error');return}if(gpsWatch!=null)stopGPS();gpsWatch=navigator.geolocation.watchPosition(pos=>{if(replacing)return;let c=state.activeCardio;if(!c||c.pausedAt)return;if(pos.coords.accuracy>80)return;let x={lat:pos.coords.latitude,lon:pos.coords.longitude,t:pos.timestamp,accuracy:pos.coords.accuracy};if(c.lastPoint){let d=kmBetween(c.lastPoint,x),elapsed=(x.t-c.lastPoint.t)/1000;if(d<.005)return;if(elapsed<=0||d/(elapsed/3600)>50)return;c.distanceKm=round(c.distanceKm+d,4)}c.route.push(x);c.lastPoint=x;save();if(screen==='cardio'&&document.visibilityState==='visible')render()},err=>{stopGPS();toast('GPS unavailable: '+err.message+'. Time tracking continues.','error')},{enableHighAccuracy:true,maximumAge:5000,timeout:18000})}
 document.addEventListener('click',btnClick);
 document.addEventListener('submit',onSubmit);
 document.addEventListener('input',onInput);
@@ -436,32 +663,20 @@ window.FORGE_HOST={
   ready:null,
   getState:()=>structuredClone(state),
   activePage:()=>screen,
-  refresh:()=>{if(screen==='settings')render()},
+  refresh:refreshSyncPanel,
+  durable,checkpoint:()=>checkpoint,
   toast,
   downloadBackup:exportBackup,
-  replaceFromSync(next){
-    // First-time merge only after explicit user confirmation and a JSON export.
-    state=structuredClone(next);save();render();
+  async replaceFromSync(next){
+    await replaceLocal(structuredClone(next));
+    render();
   },
-  applyCloudChanges(changes){
-    const lists=['exercises','programs','workouts','bodyRecords','goals','foodsCustom','savedMeals','foodLogs','cardioSessions','sleepRecords'];
-    for(const {kind,entityId,value,deleted} of changes){
-      if(lists.includes(kind)){
-        const arr=state[kind],idx=arr.findIndex(item=>item.id===entityId);
-        if(deleted){if(idx>=0)arr.splice(idx,1)}
-        else if(value&&typeof value==='object'&&!Array.isArray(value)){
-          const item={...structuredClone(value),id:entityId};
-          if(idx>=0)arr[idx]=item;else arr.push(item);
-        }
-      }else if(kind==='settings'&&!deleted&&value&&typeof value==='object'){
-        state.settings={...state.settings,...structuredClone(value),targets:{...state.settings.targets,...value.targets}};
-      }else if(['favorites','foodFavorites'].includes(kind)&&!deleted&&Array.isArray(value)){
-        state[kind]=structuredClone(value);
-      }
-    }
-    save();
-    // Never discard unsubmitted modal fields or interrupt a live training form.
-    if(!modal && !state.activeWorkout && !state.activeCardio)render();
+  async applyCloudChanges(changes){
+    const next=structuredClone(state);
+    window.FORGE_SYNC.applyRecords(next,changes);
+    await replaceLocal(next);
+    if(!modal && (screen==='settings'||(!state.activeWorkout && !state.activeCardio)))render();
   }
+
 };
 window.FORGE_HOST.ready=init();
