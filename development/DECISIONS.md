@@ -58,3 +58,6 @@ Keep system reduction authoritative. Use device-local display controls and user-
 
 ## D3
 One optional reveal per saved session. Native dialog provides dismissal. Transient delivery keeps all scoring in the existing ledgers. Visibility changes end effects.
+
+## D4
+Prioritize today’s training on narrow layouts. Allow readers to pause automatic reveals and return to results. Use the existing timer clock and a zero fallback when inactive. Render previews from synthetic data only.

@@ -1,7 +1,7 @@
 (function(root){
 'use strict';
 const defaults={animations:true,major:true,sound:false,haptics:false,reduce:false};
-let prefs={...defaults},audio,previous='',radar,frame,old=new Map();
+let prefs={...defaults},audio,previous='',radar,frame,finishRadar,old=new Map();
 const easing='cubic-bezier(.18,.76,.22,1)',micro=150,ui=280;
 const supported=k=>k==='haptics'?typeof root.navigator?.vibrate==='function':k!=='sound'||!!(root.AudioContext||root.webkitAudioContext);
 const reduced=()=>!prefs.animations||prefs.reduce||!!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches||root.navigator?.connection?.saveData===true;
@@ -40,7 +40,7 @@ function feedback(key){
 const active=new Set();
 function stop(){
  for(const a of active)a.cancel();active.clear();
- if(frame)root.cancelAnimationFrame?.(frame);frame=0;
+ if(frame)root.cancelAnimationFrame?.(frame);frame=0;finishRadar?.();finishRadar=null;
 }
 function play(el,from,to={},duration=ui){
  if(!el?.animate||reduced()||root.document?.hidden)return;
@@ -61,8 +61,9 @@ function tweenRadar(el){
   const pts=next.map((n,i)=>start[i]+(n-start[i])*v);
   poly.setAttribute('points',pts.join(' '));
   dots.forEach((dot,i)=>{dot.setAttribute('cx',pts[i*2]);dot.setAttribute('cy',pts[i*2+1])});
-  if(u<1)frame=root.requestAnimationFrame(step);
+  if(u<1)frame=root.requestAnimationFrame(step);else finishRadar=null;
  }
+ finishRadar=()=>{if(el.isConnected){poly.setAttribute('points',next.join(' '));dots.forEach((dot,i)=>{dot.setAttribute('cx',next[i*2]);dot.setAttribute('cy',next[i*2+1])})}};
  frame=root.requestAnimationFrame(step);
 }
 function refresh(key){
@@ -71,7 +72,7 @@ function refresh(key){
  if(previous&&previous!==key)enter(main);
  previous=key;
  tweenRadar(main.querySelector('.ap-radar'));
- const nodes=main.querySelectorAll('.metric,.ap-score,.progress-fill,.bar-well span,.plot polyline,.xp-summary .micro,.meter .row span,.ap-link');
+ const nodes=main.querySelectorAll('.metric,.ap-score,.progress-fill,.bar-well span,.plot polyline,.xp-summary .micro,.meter .row span,.macros b,.ap-link');
  nodes.forEach((el,i)=>{
   const k=key+'|'+i+'|'+el.tagName,prior=old.get(k),bar=el.matches('.progress-fill,.bar-well span'),x=el.matches('.progress-fill');
   const value=bar?parseFloat(x?el.style.width:el.style.height):el.getAttribute('points')||el.textContent;
@@ -83,7 +84,7 @@ function refresh(key){
  if(old.size>600)old.clear();
 }
 function close(el){
- if(!el||reduced()||!el.animate)return;
+ if(!el||reduced()||!el.animate||el.querySelector('video,canvas,iframe'))return;
  const ghost=el.cloneNode(true);
  ghost.inert=true;ghost.setAttribute('aria-hidden','true');ghost.style.pointerEvents='none';
  ghost.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));

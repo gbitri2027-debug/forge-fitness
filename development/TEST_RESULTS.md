@@ -42,3 +42,5 @@ D1 · 105 Node tests passed. Rendered the full SVG sheet with Sharp and refined 
 D2 · 109 Node tests passed and both older preview generators ran successfully. Browser, device and cloud validation remain open.
 
 D3 · 114 Node tests passed including delayed transactions, receipt arithmetic, duplicate and migration rejection and simulated promotion templates. Browser, device and cloud validation remain open.
+
+D4 · 116 tests passed without skips in Rome, Los Angeles and Tokyo. All A–C simulation reports reproduced in all three zones. Reviewed SVG sheets, checked 253 SVG instances and all 15 navigation anchors. CPU timings recorded in MOTION_SYSTEM.md. Browser layout, device performance, audio, haptics, installed PWA and authenticated cloud validation remain open.

@@ -141,9 +141,9 @@ if(node)module.exports=api;else root.ForgeResults=api;
 if(typeof window!=='undefined'&&typeof document!=='undefined'){
  (function(){
  const pending=ForgeResults.queue();
- let current,dialog,notice,previous,timer,wake;
+ let current,dialog,notice,previous,timer,wake,advance;
  function flush(){
-  clearTimeout(timer);clearTimeout(wake);notice?.remove();notice=null;
+  clearTimeout(advance);clearTimeout(timer);clearTimeout(wake);notice?.remove();notice=null;
   dialog?.close();dialog?.remove();dialog=null;current=null;
   if(previous?.isConnected)previous.focus({preventScroll:true});
   previous=null;
@@ -154,7 +154,8 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'){
   const btn=dialog?.querySelector('[data-fg="skip"]');
   if(btn){dialog.querySelector('[data-fg="go"]').focus({preventScroll:true});btn.hidden=true}
  }
- function open(summary){
+ function open(summary,review=false){
+  clearTimeout(advance);clearTimeout(timer);
   const s=current,major=ForgeMotion.prefs.major&&s.lead&&ForgeResults.weight(s.lead)>=50;
   if(!dialog){
    previous=document.activeElement;
@@ -164,23 +165,33 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'){
    dialog.addEventListener('click',ev=>{
     const action=ev.target.closest('[data-fg]')?.dataset.fg;
     if(action==='skip')skip();
-    if(action==='next'){clearTimeout(timer);open(false)}
+    if(action==='next'||action==='review'){try{open(action==='review',action==='review')}catch(err){console.warn('Reveal skipped',err);flush()}}
     if(action==='go')flush();
    });
+   const pause=()=>clearTimeout(advance);
+   for(const name of ['wheel','touchstart','keydown','pointerdown'])dialog.addEventListener(name,pause,{passive:true});
    document.body.append(dialog);
   }
-  const motion=!ForgeMotion.reduced()&&ForgeMotion.prefs.major;
+  const motion=!review&&!ForgeMotion.reduced()&&ForgeMotion.prefs.major;
   dialog.classList.toggle('fg-skip',!motion);
-  const next=summary&&major;
+  const next=summary&&major&&!review;
   const content=summary?ForgeResults.results(s):ForgeResults.reveal(s);
   dialog.innerHTML=`<div class="fg-body">${content}</div><footer>
    ${motion?'<button class="btn" data-fg="skip">Skip animation</button>':''}
    ${next?'<button class="btn primary" data-fg="next">Reveal reward</button>':''}
+   ${!summary&&s.activity?'<button class="btn" data-fg="review">Results</button>':''}
    <button class="btn ${next?'':'primary'}" data-fg="go">${next?'Done':'Continue'}</button></footer>`;
   if(!dialog.open)dialog.showModal();
   dialog.querySelector('[data-fg]').focus({preventScroll:true});
   const detail=summary?null:ForgeResults.info(s.lead,s);
-  ForgeMotion.feedback(summary?'workout':detail.sound);
+  if(!review)ForgeMotion.feedback(summary?'workout':detail.sound);
+  if(next&&motion){
+   dialog.querySelector('.fg-body')?.addEventListener('scroll',()=>clearTimeout(advance),{once:true});
+   advance=setTimeout(()=>{
+    if(!dialog||document.hidden||ForgeMotion.reduced())return;
+    try{open(false)}catch(err){console.warn('Reveal skipped',err);flush()}
+   },5200);
+  }
   if(motion)timer=setTimeout(()=>{
    const btn=dialog?.querySelector('[data-fg="skip"]');
    if(btn&&btn!==document.activeElement)btn.hidden=true;
@@ -218,7 +229,7 @@ if(typeof window!=='undefined'&&typeof document!=='undefined'){
   }catch(err){console.warn('Saved reward view unavailable',err);flush()}
  }
  document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){clearTimeout(wake);if(dialog)skip();if(notice)flush()}
+  if(document.hidden){clearTimeout(advance);clearTimeout(wake);if(dialog)skip();if(notice)flush()}
   else pump();
  });
  window.FORGE_REWARDS={onBatch(batch,before,after,activity){

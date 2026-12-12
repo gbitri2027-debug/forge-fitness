@@ -145,7 +145,8 @@ async function replaceLocal(next,images=null){
   if(root)root.inert=true;
   try{
     await writeEntries(entries);
-    state=next;rewardCache=null;delete view.apReceipt;window.FORGE_REWARDS?.reset?.();
+    state=next;rewardCache=null;delete view.apReceipt;
+    try{window.FORGE_REWARDS?.reset?.()}catch(err){console.warn('Reward view cleanup failed',err)}
     checkpoint=token;
     if(images)exerciseIllustrations=images;
   }finally{
@@ -333,7 +334,7 @@ function homePage(){
     action('start-session',next.inDays?'Start early':'Start workout','btn primary',`data-program="${e(next.program.id)}" data-session="${e(next.session.id)}"`):
     action('nav','Choose program','btn primary','data-page="programs"');
   return `<div class="row between day-title"><h1>Today</h1><span class="muted">${dateFmt(today,{weekday:'long',day:'numeric',month:'short'})}</span></div>
-    ${progressionCard()}<div class="home-board">
+    <div class="home-board">
     <section class="card training-focus">
       <div class="eyebrow">${status}</div>
       <h2>${e(live?.name||next?.session.name||'Ready to train?')}</h2>
@@ -341,7 +342,7 @@ function homePage(){
         e(next.program.name)+' · '+countLabel(next.session.exercises.length,'exercise'):'Start a blank workout or follow a program.'}</div>
       <div class="focus-actions">${launch}${live?'':action('quick-start','Freestyle','btn ghost')}</div>
     </section>
-    <section class="card weekly"><div class="row between"><h3>This week</h3><b>${week.length} / ${target} sessions</b></div>
+    ${progressionCard()}<section class="card weekly"><div class="row between"><h3>This week</h3><b>${week.length} / ${target} sessions</b></div>
     <div class="seven">${Array.from({length:7},(_,i)=>{
       const date=addDays(weekStart(),i),done=week.some(w=>day(w.finishedAt)===date);
       return `<div class="${done?'trained':''} ${today===date?'today':''}" aria-label="${dateFmt(date)}${done?', trained':''}">${'MTWTFSS'[i]}<b>${done?'✓':localDate(date).getDate()}</b></div>`;
@@ -456,7 +457,7 @@ function liveWorkoutPage(){
       <span class="micro" id="set-count" aria-live="polite">${countLabel(validSets(w),'set')} done</span>
       ${action('workout-finish','Finish','btn primary')}</div>
       <div class="rest-area row between ${w.restUntil>Date.now()?'':'hide'}">
-        <b>Rest <span id="rest-clock">${clockFmt(Math.ceil((w.restUntil-Date.now())/1000))}</span></b>
+        <b>Rest <span id="rest-clock">${clockFmt(w.restUntil?Math.ceil((w.restUntil-Date.now())/1000):0)}</span></b>
         <div class="row">${action('rest-add','+15s','btn small','aria-label="Add 15 seconds"')}${action('rest-skip','Skip rest','btn small ghost')}</div>
       </div>
     </div>
@@ -540,6 +541,7 @@ function refreshSet(button,x,set){
 }
 function toggleTools(button,tools){
   const hidden=tools.classList.toggle('hide');
+  ForgeMotion.enter(hidden?button:tools);
   button.setAttribute('aria-expanded',String(!hidden));
 }
 function repeatSet(button){
@@ -590,6 +592,7 @@ function nutritionPage(){
         return `<section class="meal"><div class="row between"><div><b>${m}</b><div class="micro">${boundsText(totalRange(entries,foodMacros).kcal)} kcal</div></div>
           <div class="row">${entries.length?action('meal-save','Save meal','btn small text-link',`data-meal="${m}" data-date="${e(dt)}"`):''}
           ${action('nutrition-add','+','btn icon',`data-meal="${m}" aria-label="Add food to ${m}"`)}</div></div>
+          ${entries.length?'<details open class="fg-meals"><summary>'+entries.length+(entries.length===1?' entry':' entries')+'</summary>':''}
           ${entries.map(x=>{
             const a=entryRange(x,foodMacros(x));
             return `<div class="list-item"><button class="meal-item" data-action="nutrition-edit" data-id="${e(x.id)}">
@@ -597,7 +600,7 @@ function nutritionPage(){
               <span class="sub-line">${x.smart?e(x.smart.source==='photo'?'Reference estimate · '+x.smart.portion:SCAN_SOURCES[x.smart.source]):f(x.amount)+' '+e(x.unit==='serving'?'serving(s)':x.unit)} · ${boundsText(a.kcal)} kcal · ${boundsText(a.protein)} g protein</span></button>
               ${action('nutrition-edit','Edit','btn small ghost',`data-id="${e(x.id)}"`)}
               ${action('nutrition-delete','×','btn icon danger',`data-id="${e(x.id)}" aria-label="Remove food"`)}</div>`;
-          }).join('')}</section>`;
+          }).join('')}${entries.length?'</details>':''}</section>`;
       }).join('')}
       ${action('nutrition-food-create','+ Custom food','btn text-link')}
     </section>

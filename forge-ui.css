@@ -547,3 +547,5 @@ button:active:not(:disabled),.rw-tabs a:active{transform:scale(.975)}
 @media(max-width:600px){input,textarea,select{font-size:16px!important}.fg-profile{gap:8px}.fg-profile .fg-art{width:56px}}
 @media(prefers-reduced-motion:reduce){button:active:not(:disabled),.rw-tabs a:active{transform:none}}
 .fg-still button:active:not(:disabled){transform:none}
+.home-board .xp-summary{margin:0}
+.fg-meals summary{cursor:pointer;min-height:44px;padding:12px 0;color:var(--muted)}

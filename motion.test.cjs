@@ -68,3 +68,31 @@ test('all cinematic templates resolve real milestones from simulated training',(
  }
  for(const kind of ['perfect','hybrid','attribute-up','ascendant','rank-up','tier-3','tier-4','medal'])assert.ok(kinds.has(kind),kind);
 });
+test('native dialog receives focus, supports skip and Escape, restores its opener and does not replay',()=>{
+ const {b,w,a,events}=sample(),tasks=[],handlers={};let focused='',closed=0;
+ const el={showModal(){this.open=true},classList:{add(){},toggle(){}},setAttribute(){},addEventListener(k,f){handlers[k]=f},
+ querySelector(sel){return {focus(){focused=sel}}},close(){closed++},remove(){}};
+ const opener={isConnected:true,focus(){focused='opener'}};
+ const document={body:{append(){}},activeElement:opener,querySelector(){return null},createElement(){return el},addEventListener(){}};
+ const env=vm.createContext({document,window:{},ForgeArt:require('./visual.js'),Ascension:require('./progression.js'),
+ Athlete:require('./athlete.js'),RewardQuests:Q,ForgeMotion:M,setTimeout(fn){tasks.push(fn)},clearTimeout(){},state:{}});
+ vm.runInContext(fs.readFileSync('motion-results.js','utf8'),env);
+ const send=()=>env.window.FORGE_REWARDS.onBatch(events,b,a,w);
+ send();tasks.shift()();assert.equal(el.open,true);assert.equal(focused,'[data-fg]');
+ handlers.click({target:{closest:()=>({dataset:{fg:'skip'}})}});assert.match(focused,/go/);
+ handlers.cancel({preventDefault(){}});assert.equal(closed,1);assert.equal(focused,'opener');
+ tasks.length=0;send();assert.equal(tasks.length,0);
+});
+test('radar interpolates known values and restores exact endpoints when interrupted',()=>{
+ let tick,coords,points='1,2 3,4',cancelled=0;
+ const poly={getAttribute:()=>points,setAttribute:(k,v)=>coords=v};
+ const radar={isConnected:true,querySelector:()=>poly,querySelectorAll:()=>[]};
+ const main={querySelector:()=>radar,querySelectorAll:()=>[]};
+ const env=vm.createContext({performance:{now:()=>0},requestAnimationFrame:f=>{tick=f;return 7},cancelAnimationFrame(){cancelled++},
+ document:{querySelector:()=>main,addEventListener(){}}});
+ vm.runInContext(fs.readFileSync('motion.js','utf8'),env);
+ const m=env.ForgeMotion;
+ m.refresh('athlete');points='11,12 13,14';m.refresh('athlete');tick(120);
+ assert.ok(Number(coords.split(' ')[0])>1&&Number(coords.split(' ')[0])<11);
+ m.stop();assert.equal(coords,'11 12 13 14');assert.equal(cancelled,1);
+});
