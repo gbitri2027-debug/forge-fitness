@@ -50,3 +50,5 @@ E1 · 117 tests passed. 4,160 profile-weeks replayed before and after the adjust
 E2 · 70 affected suite tests passed, including five new migration, persistence, medal and cloud checks. Candidate browser, owner backup validation, device and live rules checks remain open.
 
 E3 · 125 tests passed on Node 24, including worker upgrade, UTF-8 sizing and offline tracking. Median long-history replay 258 ms, details in RELEASE_CHECKLIST.md. Candidate browser, owner backup validation, device and live rules checks remain open.
+
+E4 · Documentation only. Local release links checked. E3 passed all 125 automated tests, E1 covered 4,160 profile-weeks. Owner backup, installed upgrade, physical iPhone and authenticated live sync remain unverified. Production and Firestore rules unchanged.

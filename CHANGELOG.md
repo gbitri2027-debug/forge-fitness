@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0 — ASCENSION release candidate · 12 December 2026
+
+- Add rank progression, athlete attributes, missions, achievements, medals and animated session results.
+- Reward sustained mobility circuits, validate incoming records, wait for durable saves and check shell versions before activation.
+- Preserve schema 1. Production remains at 1.6.0 pending [release gates](development/RELEASE_CHECKLIST.md). See [release notes](development/RELEASE_NOTES.md) and [rollback](development/ROLLBACK.md).
+
 ## 1.6.0 — Release candidate
 
 - **Stage A — Reliability.** Start IndexedDB writes immediately, restore records and illustrations together, and pause sync after interrupted replacements. Validate nested backups and workout inputs. Preserve preference drafts and allow measurement clearing.

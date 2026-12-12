@@ -6,3 +6,6 @@ Branch forge-v1.7 from v1.6.0 (5b7a95a). No release, live writes or deployment.
 - D · Geometric metallic SVG emblems, achievement art, responsive motion, micro-interactions, charts, statistics, cinematic promotions, full-screen celebrations and workout results.
 - E · Full simulations and tuning, integrity, offline and sync checks, performance, release preparation and separately authorized deployment.
 A through D implemented on forge-v1.7. Stage E release preparation authorized. Hold deployment for explicit approval. B covers linked metadata, separate AP replay, integration and simulations. Keep later consumers separate from replay.
+
+## Stage E · candidate prepared, publication held
+E1 closed balance tuning. E2 covered synthetic restore, cloud validation, commit feedback and medal mapping. E3 froze the 1.7.0 runtime after 125 passing tests. E4 records the [release notes](RELEASE_NOTES.md), [gates](RELEASE_CHECKLIST.md) and [rollback](ROLLBACK.md). Continue only with missing verification evidence. Preserve the existing simulation results unless progression rules change.

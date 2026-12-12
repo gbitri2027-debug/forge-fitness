@@ -70,3 +70,6 @@ Reject malformed cloud envelopes and validate complete merged data before replac
 
 ## E3
 Keep the waiting worker lifecycle. Reject inconsistent entry points, count encoded cloud payload bytes and skip redundant copies for local-only updates. Retain the existing sync protocol.
+
+## E4
+Freeze runtime at 0fa7965daf712ce537f216c6bcaad27879b04828. Retain E1 simulation evidence. Require the remaining evidence in RELEASE_CHECKLIST.md before a production decision. See RELEASE_NOTES.md and ROLLBACK.md.
