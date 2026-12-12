@@ -84,7 +84,7 @@ function catalogue(ctx){
   function count(k,n=1){values[k]=(values[k]||0)+n;high(k,values[k])}
   function distinct(k,id){if(!sets.has(k))sets.set(k,new Set());sets.get(k).add(id);high(k,sets.get(k).size)}
   const distance=new Map(),scores=Object.fromEntries(D.stats.map(k=>[k,0]));
-  let last,returned,run=0,streak=0,breakDays=0,weekKey,week;
+  let last,returned,run=0,streak=0,breakDays=0,lastProtected,weekKey,week;
   for(const d of ctx.ordered){
     date=d.date;refs=d.sources;
     const weekStart=monday(date);
@@ -100,8 +100,7 @@ function catalogue(ctx){
       if(!d.protected&&last!=null&&breakDays>=3)high('afterPause',1);
       last=n;breakDays=0;
     }
-    if(d.protected)breakDays++;
-    else if(!d.trained&&breakDays&&breakDays<3)breakDays=0;
+    if(d.protected){breakDays=lastProtected===n-1?breakDays+1:1;lastProtected=n}
     for(const k of ['nutrition','sleep','recovery','cardio'])if(has(k))count(k);
     if(has('nutrition')&&++week.food===4)count('foodWeeks');
     if(has('sleep')&&++week.sleep===4)count('sleepWeeks');

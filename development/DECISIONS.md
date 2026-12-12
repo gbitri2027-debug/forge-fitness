@@ -46,3 +46,6 @@ Use progressionFacts for immutable quest commands, activation, substitutions and
 
 ## C4
 Dashboard opens Missions directly. Compact collection pages show 12 entries, concealed secret metadata and filters. History separates medals, achievement dates, objective results and awarded XP. Archived quest commands remain in personal history and delete is a replay tombstone, never a training deletion.
+
+## C5
+Freeze the activation baseline at first local change, including partial periods. Require consecutive protected days for Soft Landing. Preserve all prior XP rates and limits.

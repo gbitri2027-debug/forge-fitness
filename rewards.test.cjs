@@ -154,3 +154,15 @@ test('every one of the 100 catalogue requirements is reachable through synthetic
   const {cases,missing}=require('./development/rewards-coverage.cjs')();
   assert.deepEqual(missing,[]);assert.equal(Object.keys(cases).length,100);
 });
+test('separated short pauses do not qualify as a continuous protected break',()=>{
+  const s=activate(state());session(s,0,['db-bench']);session(s,9,['db-bench']);
+  s.progressionFacts.push(entry('pause',1,{end:date(2),reason:'Injury'}),entry('pause',6,{end:date(7),reason:'Injury'}));
+  assert.equal(item(read(s,10),'softLanding').current,0);
+  s.progressionFacts.at(-1).end=date(8);
+  assert.equal(item(read(s,10),'softLanding').current,1);
+});
+test('replaying an earlier calendar and reopening restores the same credits',()=>{
+  const s=activate(build('Home',16)),a=project(s,112);
+  project(s,5);
+  assert.deepEqual(project(s,112).xp.history,a.xp.history);
+});

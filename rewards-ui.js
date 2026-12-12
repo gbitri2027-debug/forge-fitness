@@ -17,8 +17,8 @@ function rewardProjection(){
 function freezeBrief(s,previous){
   if(!previous?.ctx.activation)return;
   const ctx=previous.ctx,date=ctx.today;
-  for(const period of new Set([Rewards.monday(date),date.slice(0,7)+'-01'])){
-    if(period<=ctx.start||ctx.facts.some(f=>f.type==='brief'&&f.period===period))continue;
+  for(const period of new Set([Rewards.monday(date),date.slice(0,7)+'-01'].map(day=>day<ctx.start?ctx.start:day))){
+    if(ctx.facts.some(f=>f.type==='brief'&&f.period===period))continue;
     s.progressionFacts.push(Ascension.fact(uid(),'brief',Date.now(),{period,baseline:RewardCalendar.baseline(ctx,period)}));
   }
 }

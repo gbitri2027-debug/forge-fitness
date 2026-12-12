@@ -1,4 +1,6 @@
-# FORGE Fitness 1.7.0-dev.B · ASCENSION
+# FORGE Fitness 1.7.0-dev.C · ASCENSION
+
+Open **Rewards** for missions, achievements, medals, quests and history. See [Stage C rules](development/REWARDS.md) and [reward simulations](development/REWARDS_BALANCE.md). Run `node development/rewards-preview.cjs > preview.html` to inspect a synthetic example offline.
 
 Development only. Production remains 1.6.0. Open **My rank** for XP or **Progress → Athlete** for the six training indicators. See [Stage B rules](development/ATHLETE.md) and [simulations](development/ATHLETE_BALANCE.md). See [Stage A decisions](development/DECISIONS.md), [balance](development/BALANCE.md) and [verification](development/TEST_RESULTS.md). Use synthetic records and disabled Firebase in an isolated test copy. Live synchronization requires a separately authorized owner-only rule update for progressionFacts before rollout.
 

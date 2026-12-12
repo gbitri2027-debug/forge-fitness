@@ -548,4 +548,7 @@ test('pre-week substitution is single-use, new settings do not mutate a closed p
   run(`initializeProgression(state);navigate('rewards');rewardAction('rw-substitute');rewardAction('rw-substitute')`);
   assert.equal(host.getState().progressionFacts.filter(x=>x.type==='substitute').length,1);
   assert.ok(run("rewardsPage().includes('Nutrition logging selected')"));
+  const briefs=host.getState().progressionFacts.filter(x=>x.type==='brief');
+  assert.equal(briefs.length,1);
+  assert.equal(briefs[0].period,run('rewardProjection().ctx.start'));
 });
