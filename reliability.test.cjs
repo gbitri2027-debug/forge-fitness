@@ -14,7 +14,7 @@ function harness(){
     FormData:class{constructor(form){this.entries=()=>Object.entries(form.data)}},confirm:()=>true
   });
   const run=script=>vm.runInContext(script,context);
-  for(const name of ['progression.js','progression-ui.js','nutrition-core.js','nutrition-ui.js','app.js'])
+  for(const name of ['progression.js','athlete-db.js','progression-ui.js','nutrition-core.js','nutrition-ui.js','app.js'])
     run(source(name).replace('window.FORGE_HOST.ready=init();',''));
   const transactions=[];
   context.mockDB={transaction(){

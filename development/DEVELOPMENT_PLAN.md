@@ -5,4 +5,4 @@ Branch forge-v1.7 from v1.6.0 (5b7a95a). No release, live writes or deployment.
 - C · Around 100 handcrafted achievements (Common, Rare, Epic, Legendary, Mythic), secrets, daily missions, weekly/monthly challenges, quests and permanent medal/achievement collections.
 - D · Geometric metallic SVG emblems, achievement art, responsive motion, micro-interactions, charts, statistics, cinematic promotions, full-screen celebrations and workout results.
 - E · Full simulations and tuning, integrity, offline and sync checks, performance, release preparation and separately authorized deployment.
-Only A authorized. Keep later consumers separate from replay.
+A and B authorized. B covers linked metadata, separate AP replay, integration and simulations. Keep later consumers separate from replay.

@@ -10,3 +10,5 @@ Run from the root with Node 24.24.0. No dependency installation.
 - node development/simulate.cjs produced identical BALANCE.md output across all three zones. Nine profiles, each with and without hypothetical future rewards, 157 full weeks. A 12-week interruption caused one demotion and 15,552 XP loss. The protected equivalent lost zero XP. Both recovered secure status.
 - git diff --check clean. PWA cache checks use a worker double. Node VM tests exercise form submission, rank display, backup validation, simulated storage aborts and sync. No actual user records used.
 - Not verified in real Safari, installed iPhone PWA, desktop browser, authenticated Firestore or live rules simulator. Before release, use the isolated release procedure with synthetic fixtures and a test-only owner. Check mobile overflow, break controls, cached reload, restoring old JSON, cross-device convergence and permission rejection. Do not point a development build at production. No deployments.
+
+B1 · 53 Node tests passed including all 51 prior checks. No browser or cloud verification.
