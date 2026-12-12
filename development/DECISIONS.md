@@ -28,3 +28,6 @@ Reuse Stage A calendar, protected dates, closed-week results and conflict dedupl
 
 ## B3
 New installs stamp start.apVersion=1. Existing starts gain an athlete activation fact, leaving original records intact. Earliest valid activation applies across devices. Older work earns AP without retroactive decay or invented DIS. Scoring snapshots reside on new custom workout items. On first custom edit legacyAP freezes the earlier template for older unversioned items. Revisions alone cannot rewrite old AP or XP. Missing deleted custom definitions without a snapshot are unscored. Standard backups and sync already include these fields. No new cloud collection or additional rule beyond Stage A.
+
+## B4
+Profile uses the same AP replay as the exercise and completion views. Session credit is attributed to the saved record and may be limited by earlier work. Durable new local completions can notify window.FORGE_ATHLETE.onRankChange. Boot, edits, restore and sync do not emit celebrations. Run node development/athlete-preview.cjs to stdout for an isolated week-52 HTML snapshot.

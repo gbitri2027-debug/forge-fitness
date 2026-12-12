@@ -435,3 +435,46 @@ test('Stage B anchor and records roll back together on interrupted import',async
   transactions[0].abort();await assert.rejects(promise);
   assert.deepEqual(host.getState(),before);
 });
+test('athlete navigation, radar labels, every detail, history filters and session credit',()=>{
+  const {run,nodes}=harness();
+  run(`initializeProgression(state);
+    function tap(action,id){btnClick({target:{closest:()=>({dataset:{action,id}})}})}
+    quickStart();state.activeWorkout.exercises.push(sessionToActive(newSessionExercise('db-bench')));
+    state.activeWorkout.exercises[0].sets.forEach(x=>Object.assign(x,{weight:15,reps:8,complete:true}));
+    finishWorkout()`);
+  assert.match(nodes['#app'].innerHTML,/Session credit · \+100 XP/);
+  const net=run('athleteProjection().active');
+  assert.match(nodes['#app'].innerHTML,new RegExp('STR \\+'+net.STR+' · END \\+'+net.END));
+  run("exerciseDetails('db-bench')");
+  assert.match(run('modal.html'),/STR 85% · END 15%/);
+  assert.match(run('modal.html'),/Per dumbbell/);
+  run("navigate('home')");assert.match(nodes['#app'].innerHTML,/Athlete · Developing/);
+  run("navigate('athlete')");assert.match(nodes['#app'].innerHTML,/Attribute scores out of 100/);
+  assert.equal((nodes['#app'].innerHTML.match(/data-action="ap-detail"/g)||[]).length,6);
+  for(const key of ['STR','END','PWR','MOB','AGI','DIS']){
+    run("tap('ap-detail','"+key+"')");
+    assert.match(nodes['#app'].innerHTML,/AP history/);
+    assert.doesNotMatch(nodes['#app'].innerHTML,/data-action="ap-detail"/);
+    run("tap('ap-loss')");assert.match(nodes['#app'].innerHTML,/All entries/);
+  }
+});
+test('cardio completion uses the actual active award and edits replace it',()=>{
+  const {run,nodes}=harness();
+  run(`initializeProgression(state);navigate('cardio');
+    function record(minutes,id){onSubmit({preventDefault(){},target:{closest:()=>({dataset:{form:'cardio-save'},data:{date:Ascension.dateOf(Date.now()),type:'Running',minutes,distanceKm:3,id}})}})}
+    record(20)`);
+  assert.match(nodes['#app'].innerHTML,/Session credit · \+60 XP/);
+  assert.ok(run('athleteProjection().active.END')>0);
+  run('record(2,state.cardioSessions[0].id)');
+  assert.match(nodes['#app'].innerHTML,/No eligible AP/);
+  assert.equal(run('athleteProjection().active.END'),0);
+});
+test('progression interface renders populated profiles with bounded transaction pages',()=>{
+  const {run,context}=harness();
+  const {build}=require('./development/athlete-sim.cjs');
+  context.sample=build('Balanced',36);
+  run(`Object.assign(state,sample);Date.now=()=>Date.parse('2026-09-14T10:00Z');view.stat='MOB'`);
+  assert.equal((run('athletePage()').match(/Source w/g)||[]).length,20);
+  assert.match(run('athletePage()'),/Older/);
+  assert.match(run('view.apOffset=20;athletePage()'),/Newer/);
+});

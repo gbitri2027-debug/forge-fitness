@@ -21,7 +21,7 @@ function progressionCard(){
     <div><b>${Ascension.config.ranks[r.rank][0]} · Level ${r.level}</b>
     <div class="micro">${xpNumber(r.balance)} XP · ${xpMultiplier(r)} · ${r.status}</div></div>
     ${action('nav','My rank','btn small','data-page="ascension"')}
-    ${xpMeter(r)}</section>`;
+    ${xpMeter(r)}${athleteSummary(r)}</section>`;
 }
 function xpRows(r){
   const size=20,offset=Math.max(0,Math.min(view.xpOffset||0,Math.max(0,r.history.length-1)));
