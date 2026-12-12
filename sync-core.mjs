@@ -110,5 +110,5 @@ export function createPending(change, baseRev=0) {
 }
 export function safeToSync(record) {
   // Firestore document size is 1 MiB; leave room for metadata and protocol overhead.
-  return !!record && JSON.stringify(record.value??null).length<700000;
+  return !!record && new TextEncoder().encode(JSON.stringify(record.value??null)).byteLength<700000;
 }

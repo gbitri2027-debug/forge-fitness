@@ -628,3 +628,11 @@ test('E2 success notice waits for durable state and stays silent on failure',asy
  run("save();savedNotice('second')");transactions[1].abort();await new Promise(setImmediate);
  assert.equal(run("notes.includes('second')"),false);
 });
+test('E3 skip local-only sync snapshots while still tracking offline owner edits',()=>{
+  const sync=syncHarness(harness().host);
+  assert.equal(sync.run('window.FORGE_SYNC.shouldTrack()'),false);
+  assert.equal(sync.run("user={uid:'a'};meta.uid='b';shouldTrack()"),false);
+  assert.equal(sync.run("meta.uid='a';navigator.onLine=false;shouldTrack()"),true);
+  assert.equal(sync.run("restoring=true;shouldTrack()"),false);
+  assert.equal(sync.run("restoring=false;meta.enabled=false;shouldTrack()"),false);
+});

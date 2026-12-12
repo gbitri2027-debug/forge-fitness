@@ -48,3 +48,5 @@ D4 · 116 tests passed without skips in Rome, Los Angeles and Tokyo. All A–C s
 E1 · 117 tests passed. 4,160 profile-weeks replayed before and after the adjustment. Dedicated reaches Ascendant in week 112.. Candidate browser, owner backup validation, device and live rules checks remain open.
 
 E2 · 70 affected suite tests passed, including five new migration, persistence, medal and cloud checks. Candidate browser, owner backup validation, device and live rules checks remain open.
+
+E3 · 125 tests passed on Node 24, including worker upgrade, UTF-8 sizing and offline tracking. Median long-history replay 258 ms, details in RELEASE_CHECKLIST.md. Candidate browser, owner backup validation, device and live rules checks remain open.

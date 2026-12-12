@@ -1,6 +1,6 @@
 
 /* FORGE 1.2 cloud synchronization. Firebase Spark only; no billing integration. */
-import {COLLECTIONS,SINGLETONS,flatten,recordKey,changedRecords,applyRecords,validCloudRecord,makeInitialMerge,createPending,safeToSync,sameValue} from './sync-core.mjs';
+import {COLLECTIONS,SINGLETONS,flatten,recordKey,changedRecords,applyRecords,validCloudRecord,makeInitialMerge,createPending,safeToSync,sameValue} from './sync-core.mjs?v=1.7.0';
 
 const host=window.FORGE_HOST;
 const cfg=window.FORGE_FIREBASE_CONFIG;
@@ -55,9 +55,10 @@ const cloudId=(key)=>btoa(unescape(encodeURIComponent(key))).replaceAll('+','-')
 function itemRef(key){return fns.doc(fireDB,'users',user.uid,'items',cloudId(key));}
 function collectionRef(){return fns.collection(fireDB,'users',user.uid,'items');}
 function clockRef(){return fns.doc(fireDB,'users',user.uid,'meta','activity');}
+function shouldTrack(){return !!(user&&meta?.enabled&&meta.uid===user.uid&&!restoring);}
 function updatePending(changes){
   if(!changes.length)return;
-  if(restoring||!meta?.enabled||meta.uid!==user?.uid)return;
+  if(!shouldTrack())return;
   for(const change of changes){
     if(change.kind==='settings'&&initialSettingsConflict)continue;
     const old=meta.pending[change.key];
@@ -456,7 +457,7 @@ async function initialize(){
   }catch(err){setStatus('Cloud unavailable',err.message);}
   finally{sdkStarting=false;}
 }
-window.FORGE_SYNC={panelHTML,beginRestore,endRestore,applyRecords,status:()=>statusLabel,onLocalUpdate,onBackupRestored};
+window.FORGE_SYNC={panelHTML,shouldTrack,beginRestore,endRestore,applyRecords,status:()=>statusLabel,onLocalUpdate,onBackupRestored};
 document.addEventListener('click',handleAction);
 document.addEventListener('submit',handleForm);
 window.addEventListener('online',()=>{if(configured&&!fns)initialize();else scheduleSync(600);});

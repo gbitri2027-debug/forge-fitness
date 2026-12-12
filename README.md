@@ -1,12 +1,16 @@
-# FORGE Fitness 1.7.0-dev.D · ASCENSION
+# FORGE Fitness 1.7.0 · ASCENSION
 
-Stage D adds vector ranks, earned rewards, workout results and device-specific feedback under Settings. See the [design system](development/DESIGN_SYSTEM.md), [asset registry](development/ASSET_REGISTRY.md) and [motion guide](development/MOTION_SYSTEM.md). Run `node development/visual-preview.cjs > gallery.html` to see synthetic screen previews and the full catalogue, including secret artwork.
+**Earn your rank. Build your athlete.**
+
+[Release gates](development/RELEASE_CHECKLIST.md) · [Release notes](development/RELEASE_NOTES.md) · [Rollback](development/ROLLBACK.md) · [Final balance](development/FINAL_BALANCE_REPORT.md)
+
+ASCENSION adds vector ranks, earned rewards, workout results and device-specific feedback under Settings. See the [design system](development/DESIGN_SYSTEM.md), [asset registry](development/ASSET_REGISTRY.md) and [motion guide](development/MOTION_SYSTEM.md). Run `node development/visual-preview.cjs > gallery.html` to see synthetic screen previews and the full catalogue, including secret artwork.
 
 Open **Rewards** for missions, achievements, medals, quests and history. See [Stage C rules](development/REWARDS.md) and [reward simulations](development/REWARDS_BALANCE.md). Run `node development/rewards-preview.cjs > preview.html` to inspect a synthetic example offline.
 
-Development only. Production remains 1.6.0. Open **My rank** for XP or **Progress → Athlete** for the six training indicators. See [Stage B rules](development/ATHLETE.md) and [simulations](development/ATHLETE_BALANCE.md). See [Stage A decisions](development/DECISIONS.md), [balance](development/BALANCE.md) and [verification](development/TEST_RESULTS.md). Use synthetic records and disabled Firebase in an isolated test copy. Live synchronization requires a separately authorized owner-only rule update for progressionFacts before rollout.
+Release candidate on `forge-v1.7`. Deployment is a separate approval. Open **My rank** for XP or **Progress → Athlete** for the six training indicators. See [Stage B rules](development/ATHLETE.md) and [simulations](development/ATHLETE_BALANCE.md). See [Stage A decisions](development/DECISIONS.md), [balance](development/BALANCE.md) and [verification](development/TEST_RESULTS.md). Use synthetic records and disabled Firebase in an isolated test copy. Live synchronization requires a separately authorized owner-only rule update for progressionFacts before rollout.
 
-[Release checks and rollback](RELEASE-1.6.0.md) · [Release notes](CHANGELOG.md)
+[Historical release checks](RELEASE-1.6.0.md) · [Changelog](CHANGELOG.md)
 
 FORGE is a sporty offline-first workout, body, nutrition, cardio, and sleep tracker. It saves immediately to IndexedDB. It supports optional private synchronization between your MacBook and iPhone using Firebase's no-billing Spark plan and Cloud Firestore.
 

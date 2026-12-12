@@ -73,3 +73,8 @@ test('E2 reject mismatched IDs, empty records and malformed singletons',()=>{
  for(const r of [cloud('workouts','w',{id:'other'}),cloud('workouts','w',null),cloud('settings','singleton',[]),cloud('favorites','singleton',{}),cloud('workouts','',{})])assert.equal(validCloudRecord(r),false);
  assert.equal(validCloudRecord(cloud('workouts','w',null,2,true)),true);
 });
+
+test('E3 the cloud size guard counts UTF-8 bytes for multilingual notes',()=>{
+ assert.equal(safeToSync({value:{notes:'é'.repeat(360000)}}),false);
+ assert.equal(safeToSync({value:{notes:'é'.repeat(100)}}),true);
+});

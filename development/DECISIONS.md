@@ -67,3 +67,6 @@ Raise the substantial mobility circuit from 30 to 60 base XP to restore training
 
 ## E2
 Reject malformed cloud envelopes and validate complete merged data before replacement, excluding local drafts. Derive monthly artwork IDs from the registered title and tier. An export click confirms initiation only.
+
+## E3
+Keep the waiting worker lifecycle. Reject inconsistent entry points, count encoded cloud payload bytes and skip redundant copies for local-only updates. Retain the existing sync protocol.
