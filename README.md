@@ -1,4 +1,4 @@
-# FORGE Fitness 1.7.0-dev.C · ASCENSION
+# FORGE Fitness 1.7.0-dev.D · ASCENSION
 
 Open **Rewards** for missions, achievements, medals, quests and history. See [Stage C rules](development/REWARDS.md) and [reward simulations](development/REWARDS_BALANCE.md). Run `node development/rewards-preview.cjs > preview.html` to inspect a synthetic example offline.
 

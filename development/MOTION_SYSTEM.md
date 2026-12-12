@@ -1,0 +1,4 @@
+# Motion and feedback
+Use 150 ms press feedback, 280 ms view and sheet entries and a 360 ms radar interpolation. The shared easing curve is cubic-bezier(.18,.76,.22,1). Progress marks scale from the previous rendered fraction. Plot transitions require changed data. Radar coordinates interpolate to exact values without overshoot. Rest deadlines stay on the original clock.
+
+Preferences are local to the device under forge.display.1. System reduction, data saving or the explicit reduce control stops motion. Sound and vibration default off. Web Audio oscillators start only after an interaction with sound enabled. Vibration requires navigator.vibrate. There is no remote audio or permission request. Visual information remains available in silence. Navigation cancels managed effects. Hidden tabs cancel pending interpolation.

@@ -42,12 +42,6 @@ function trackRewards(before,write){
 }
 const rewardButton=(actionName,id,title,css='btn small')=>action(actionName,title,css,'data-id="'+e(id)+'"');
 const rewardValue=v=>Number(v.toFixed(3)).toLocaleString('en-US',{maximumFractionDigits:3});
-function rewardMark(tier,locked=false,secret=false){
-  const symbol=secret?'<path d="M12 13a4 4 0 1 1 6 3l-2 2v1m0 4v.2"/>':locked?
-    '<rect x="11" y="14" width="10" height="8" rx="1"/><path d="M13 14v-2a3 3 0 0 1 6 0v2"/>':
-    '<path d="m10 16 4 4 8-9"/>';
-  return `<svg class="rw-mark rw-${tier}" viewBox="0 0 32 32" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 2 28 8v14l-12 8L4 22V8Z" opacity=".65"/>${symbol}</svg>`;
-}
 function currentObjectives(r){
   const d=r.ctx.today;
   return r.objectives.filter(x=>x.start<=d&&x.end>=d||x.status==='Upcoming');
@@ -65,7 +59,7 @@ function rewardPages(rows,renderer,size=12){
 function achievementRow(a){
   const x=Rewards.visible(a);
   return `<button type="button" class="rw-item" data-action="rw-detail" data-id="${RewardDB.definitions.findIndex(d=>d.id===a.id)}">
-    ${rewardMark(x.tier,!x.unlocked,x.secret&&!x.unlocked)}
+    ${ForgeArt.award(x,36)}
     <span><b>${e(x.name)}</b><small>${x.rarity} · ${x.category}</small></span>
     <span class="rw-count">${x.unlocked?'Earned':x.secret?'Hidden':rewardValue(x.current)+' / '+x.target}</span></button>`;
 }
@@ -73,7 +67,7 @@ function achievementDetail(id){
   const r=rewardProjection(),item=r.items[Number(id)];if(!item)return;
   const x=Rewards.visible(item);
   const event=r.xp.history.find(h=>h.id==='achievement/'+item.id);
-  showModal(`<div class="row between">${rewardMark(x.tier,!x.unlocked,x.secret&&!x.unlocked)}${action('close-modal','×','btn small')}</div>
+  showModal(`<div class="row between">${ForgeArt.award(x,86)}${action('close-modal','×','btn small')}</div>
     <h2>${e(x.name)}</h2><p>${x.category} · ${x.rarity}</p><p>${e(x.description)}</p>
     ${x.target?meter(x.unlocked?'Collected':'Progress',x.current,x.target,rewardValue(x.current)+' / '+x.target):''}
     ${x.reward?`<p>${x.reward} XP${event?' · '+event.delta+' competitive XP credited':''}</p>`:''}
@@ -109,7 +103,7 @@ function collectionView(r){
 }
 function objectiveRow(x){
   const left=x.target-x.current;
-  return `<article class="rw-objective"><div class="row between wrap"><b>${e(x.title)}</b>
+  return `<article class="rw-objective">${x.period==='monthly'&&x.target?ForgeArt.medalArt(x,60):''}<div class="row between wrap"><b>${e(x.title)}</b>
     <span class="micro">${x.target?x.difficulty+' · '+x.reward+' XP':''}</span></div>
     <p>${e(x.description)}</p>
     ${x.target?meter(x.status,x.current,x.target,x.current+' / '+x.target+(left&&x.status==='Active'?' · '+left+' left':'')):''}
@@ -134,7 +128,7 @@ function historyView(r){
     filter==='challenges'?r.objectives.filter(x=>x.completed||x.end<r.ctx.today||x.status==='Protected expiration').reverse():
     r.xp.history.filter(x=>['daily','weekly','monthly','achievement'].includes(x.type)).reverse();
   const names=new Map([...r.items.map(a=>['achievement/'+a.id,a.name]),...r.objectives.map(o=>[o.id,o.title])]);
-  const row=x=>filter==='medals'?`<div class="rw-item">${rewardMark(3)}<span><b>${x.title}</b><small>${x.month} · Earned ${x.date}</small></span></div>`:
+  const row=x=>filter==='medals'?`<div class="rw-item">${ForgeArt.medalArt(r.objectives.find(o=>'medal/'+o.id===x.id)||x,38)}<span><b>${x.title}</b><small>${x.month} · Earned ${x.date}</small></span></div>`:
     filter==='achievements'?'<div>'+achievementRow(x)+'<small>Unlocked '+x.date+'</small></div>':filter==='challenges'?objectiveRow(x):
     `<div class="rw-line"><b>${e(names.get(x.id))}</b><p>${x.date} · ${label(x.type)} · +${x.raw} lifetime XP · +${x.delta} competitive XP</p></div>`;
   return `<section class="card"><h3>Collection history</h3><p>Since ${r.start} · ${r.medals.length} permanent medals</p>
@@ -227,5 +221,5 @@ function rewardAction(a,id){
 function filterRewards(el){
   view[el.name]=el.value;view.rewardPage=0;
   if(el.name==='historyType')render();
-  else $('#reward-results').innerHTML=rewardResults(rewardProjection());
+  else {const el=$('#reward-results');el.innerHTML=rewardResults(rewardProjection());ForgeMotion.enter(el)}
 }

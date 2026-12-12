@@ -18,7 +18,7 @@ function xpMeter(r,rank=false){
 function progressionCard(){
   const r=rewardProjection().xp;
   return `<section class="card xp-summary">
-    <div><b>${Ascension.config.ranks[r.rank][0]} · Level ${r.level}</b>
+    <div>${ForgeArt.svg('rank/'+r.rank,40)}<b>${Ascension.config.ranks[r.rank][0]} · Level ${r.level}</b>
     <div class="micro">${xpNumber(r.balance)} XP · ${xpMultiplier(r)} · ${r.status}</div></div>
     ${action('nav','My rank','btn small','data-page="ascension"')}
     ${xpMeter(r)}${athleteSummary(r)}${rewardShortcut()}</section>`;
@@ -39,7 +39,7 @@ function ascensionPage(){
   const prev=c.boosts.findLast(([n])=>r.weeks>=n)[0];
   const stat=(name,value)=>`<div><div class="micro">${name}</div><b>${value}</b></div>`;
   const plan=r.days.map(i=>['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][i]).join(' · ');
-  return `<div class="page-header"><div><div class="eyebrow">Ascension</div><h1>${R[r.rank][0]} · Level ${r.level}</h1></div></div>
+  return `<div class="page-header"><div>${ForgeArt.svg('rank/'+r.rank,72)}<div class="eyebrow">Ascension</div><h1>${R[r.rank][0]} · Level ${r.level}</h1></div></div>
   <div class="xp-page">
   <section class="card"><div class="xp-stats">
     ${stat('Competitive XP',xpNumber(r.balance))}${stat('Lifetime XP',xpNumber(r.lifetime))}

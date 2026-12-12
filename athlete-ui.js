@@ -88,7 +88,7 @@ function athleteRadar(r){
   return `<svg viewBox="0 0 320 290" class="ap-radar" role="img" aria-label="Attribute scores out of 100. ${AthleteDB.stats.map(k=>apLabels[k]+' '+r.scores[k]).join(', ')}">
     ${[20,40,60,80,100].map(v=>`<polygon points="${poly(()=>v)}" fill="none" stroke="var(--border)"/>`).join('')}
     ${AthleteDB.stats.map((k,i)=>`<polyline points="160,145 ${point(i,100)}" stroke="var(--border)"/>`).join('')}
-    <polygon points="${poly(k=>r.scores[k])}" fill="var(--accent)" fill-opacity=".12" stroke="var(--accent)" stroke-width="2"/>
+    <polygon data-polygon points="${poly(k=>r.scores[k])}" fill="var(--accent)" fill-opacity=".12" stroke="var(--accent)" stroke-width="2"/>
     ${AthleteDB.stats.map((k,i)=>{
       const [x,y]=point(i,129).split(','),[cx,cy]=point(i,r.scores[k]).split(',');
       return `<g class="ap-${k}"><circle cx="${cx}" cy="${cy}" r="4" fill="var(--stat)"/>
@@ -109,7 +109,7 @@ function apEvents(r,k){
   return `<details class="ap-fold"><summary>Rank changes (${items.length})</summary>${items.map(x=>`<p>${x.date} · ${x.k} · ${label(x.kind)}<br>${Athlete.names[x.k][x.from]} → ${Athlete.names[x.k][x.to]}${x.isHistory?' · Historical':''}</p>`).join('')||'<p>No rank changes yet.</p>'}</details>`;
 }
 function apCard(r,k,link=true){
-  return `<section class="card ap-${k}"><div class="row between"><div><div class="eyebrow">${k} · ${apLabels[k]}</div>
+  return `<section class="card ap-${k}"><div class="row between">${ForgeArt.svg('attribute/'+k+'/'+Athlete.division(k,r.scores[k]),52)}<div style="flex:1"><div class="eyebrow">${k} · ${apLabels[k]}</div>
     <h3>${r.ranks[k]}</h3></div><b class="ap-score">${r.scores[k]}</b></div>
     <p>${r.status[k]} · ${apSigned(r.recent[k])} AP in 7 days</p>
     ${apProgress(r,k)}
@@ -144,15 +144,20 @@ function apDetailPage(r,k){
     ${apHistory(r,k)}</div></div>`;
 }
 function athletePage(){
-  const r=athleteProjection();
+  const {athlete:r,xp}=rewardProjection();
   if(AthleteDB.stats.includes(view.stat))return apDetailPage(r,view.stat);
   const next=Athlete.rules.hybrid.find(x=>x>r.lowest);
   const lowest=AthleteDB.stats.filter(k=>r.scores[k]===r.lowest);
   const deficits=AthleteDB.stats.filter(k=>r.scores[k]<next).map(k=>k+' +'+(next-r.scores[k])).join(' · ');
   return `<div class="ap-page"><div class="eyebrow">Athlete profile</div><h1>${r.archetype}</h1>
     <p>Game indicators based on your logs. Scores and titles do not measure athletic ability or certify professional status.</p>
+    <section class="card fg-profile">${ForgeArt.svg('rank/'+xp.rank,76)}
+    <div><h2>${Ascension.config.ranks[xp.rank][0]} · Level ${xp.level}</h2>
+    <p>${xpNumber(xp.balance)} competitive XP · ${xpNumber(xp.lifetime)} lifetime XP</p>
+    <div class="micro">Peak · ${Ascension.config.ranks[Ascension.rank(xp.peak)][0]} · Consistency ${xpMultiplier(xp)}</div></div>
+    ${xpMeter(xp,true)}</section>
     <div class="ap-grid"><section class="card">${athleteRadar(r)}</section>
-    <section class="card"><div class="eyebrow">Hybrid rank</div><h2>${r.hybrid}</h2><p>Peak · ${r.peakHybrid}</p>
+    <section class="card">${r.lowest>=40?ForgeArt.svg('hybrid/'+Athlete.division('HYB',r.lowest),72):''}<div class="eyebrow">Hybrid rank</div><h2>${r.hybrid}</h2><p>Peak · ${r.peakHybrid}</p>
     <p>Lowest · ${lowest.join(', ')} (${r.lowest})</p>
     ${next?meter(Athlete.title('HYB',next),r.lowest,next,r.lowest+' / '+next)+'<p>Every score must reach '+next+'. Remaining score points<br>'+deficits+'</p>':'<p>All six scores are at 100.</p>'}
     ${apEvents(r,'HYB')}</section>

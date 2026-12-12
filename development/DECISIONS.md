@@ -52,3 +52,6 @@ Freeze the activation baseline at first local change, including partial periods.
 
 ## D1
 Use a shared 100 unit grid and fixed safe geometry. The registry tracks 151 rank and achievement designs, 20 medals and two system glyphs. Concealed artwork is neutral.
+
+## D2
+Keep system reduction authoritative. Use device-local display controls and user-activated synthesis. Interpolate only previously observed radar values.

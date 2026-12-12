@@ -38,3 +38,5 @@ C4 · 99 Node tests passed. All 100 achievements unlocked across synthetic histo
 C5 · 101 tests passed with zero skips in Europe/Rome, America/Los_Angeles and Asia/Tokyo. All three simulation reports reproduced exactly in each zone. Syntax checks passed and all 16 preview anchors resolve across four tabs. Browser rendering, real device and authenticated cloud validation remain unverified before release.
 
 D1 · 105 Node tests passed. Rendered the full SVG sheet with Sharp and refined small secondary marks and edge clearance. Browser, device and cloud validation remain open.
+
+D2 · 109 Node tests passed and both older preview generators ran successfully. Browser, device and cloud validation remain open.
