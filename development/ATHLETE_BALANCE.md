@@ -106,7 +106,7 @@ DIS | 4 | 14 | 33 | 65 | 113 | 153 | 100 | 100 | 25000 | 25301 | 0
 
 ## Mobility · 157 weeks
 
-Developing · Unranked · 19884 competitive XP · 19884 lifetime XP.
+Developing · Unranked · 39654 competitive XP · 39654 lifetime XP.
 
 Hybrid first weeks in order · – / – / – / – / –. Rank drops including Hybrid · 0.
 

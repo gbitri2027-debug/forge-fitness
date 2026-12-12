@@ -1,4 +1,4 @@
-# Resume ASCENSION · D4
-Use forge-v1.7. Read PROGRESS.md, DECISIONS.md and TEST_RESULTS.md. Production is v1.6.0. No merge, deployment or Stage E.
-Complete Stage D gallery, accessibility checks and performance measurements. 116 tests passed without skips in Rome, Los Angeles and Tokyo. All A–C simulation reports reproduced in all three zones. Reviewed SVG sheets, checked 253 SVG instances and all 15 navigation anchors. CPU timings recorded in MOTION_SYSTEM.md. Browser layout, device performance, audio, haptics, installed PWA and authenticated cloud validation remain open.
-Next · Await authorization for Stage E. No deployment or production writes. Reproduce with node --test *test.* on Node 24, using synthetic data only.
+# Resume ASCENSION · E1
+Use forge-v1.7. Read PROGRESS.md, DECISIONS.md and TEST_RESULTS.md. Production is v1.6.0. No merge, rules change or deployment without approval.
+Balance sustained mobility and simulate 20 profiles across 208 weeks. 117 tests passed. 4,160 profile-weeks replayed before and after the adjustment. Dedicated reaches Ascendant in week 112.. Candidate browser, owner backup validation, device and live rules checks remain open.
+Next · Validate migration, sync and offline recovery and resolve confirmed integration issues. Reproduce with node --test *test.* on Node 24, using synthetic data only.

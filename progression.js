@@ -10,7 +10,7 @@ const config={
     ['Titan',60,60000,70],['Legend',70,77000,75],['Immortal',80,96000,80],['Ascendant',100,140000,85]],
   boosts:[[0,100],[4,105],[8,110],[12,115],[20,120],[26,125],[39,135],[52,150]],
   decay:[[0,0],[3,1],[4,2],[5,3],[9,5]], adherence:[[0,-8],[Number.MIN_VALUE,-4],[40,-2],[60,0],[80,1]],
-  minimumSets:2, cardioSeconds:600, maxRecords:2, maintenanceDays:28, lowDays:28, maintenanceLoss:1,
+  mobilityCircuit:{moves:3,setsPerMove:2,xp:60},minimumSets:2, cardioSeconds:600, maxRecords:2, maintenanceDays:28, lowDays:28, maintenanceLoss:1,
   reasons:['Scheduled rest','Illness','Injury','Deload','Temporary break']
 };
 for(const row of config.ranks)row[2]=Math.round(row[2]*config.rankScale);
@@ -79,17 +79,17 @@ function fact(id,type,at,fields={}){
   }
 function sources(s,lookup,today){
   const buckets=new Map(),best=new Map();
-  function add(date,type,id,slot=type){
+  function add(date,type,id,slot=type,raw=config.rewards[type]){
     if(!valid(date)||date>today)return;
     if(!buckets.has(date))buckets.set(date,new Map());
     const b=buckets.get(date);
-    if(!b.has(slot))b.set(slot,{type,id});
+    if(!b.has(slot))b.set(slot,{type,id,raw});
   }
   const workouts=unique(s.workouts).filter(w=>w.finishedAt&&valid(dateOf(w.finishedAt))&&dateOf(w.finishedAt)<=today)
     .sort((a,b)=>instant(a.finishedAt)-instant(b.finishedAt)||cmp(a.id,b.id));
   const recordDays=new Map();
   for(const w of workouts){
-    const date=dateOf(w.finishedAt),counts=new Map(),marks=new Map();
+    const date=dateOf(w.finishedAt),counts=new Map(),marks=new Map(),ranges=new Map();
     for(const x of w.exercises){
       const current=lookup(x.exerciseId),snapshot=x.apProfile||current?.legacyAP;
       const ex=snapshot?{id:x.exerciseId,kind:snapshot.kind,track:snapshot.track}:current;
@@ -100,6 +100,7 @@ function sources(s,lookup,today){
         if(!Number.isFinite(metric)||metric<=0)continue;
         if(ex.track==='weight'&&!(Number.isFinite(+set.weight)&&+set.weight>0))continue;
         counts.set(ex.kind,(counts.get(ex.kind)||0)+1);
+        if(ex.kind==='mobility')ranges.set(ex.id,(ranges.get(ex.id)||0)+1);
         if(ex.kind==='mobility'||ex.track==='assisted')continue;
         const score=ex.track==='weight'?(+set.weight)*(1+metric/30):metric;
         if(score>0&&Number.isFinite(score))marks.set(ex.id,Math.max(score,marks.get(ex.id)||0));
@@ -108,7 +109,9 @@ function sources(s,lookup,today){
     const [type,total]=[...counts].sort((a,b)=>b[1]-a[1]||cmp(a[0],b[0]))[0]||[];
     if(!type||total<config.minimumSets)continue;
     if(type==='cardio'&&!(w.durationSec>=config.cardioSeconds))continue;
-    add(date,type,w.id,['strength','calisthenics'].includes(type)?'lift':['power','agility'].includes(type)?'speed':type);
+    const circuit=config.mobilityCircuit;
+    const raw=type==='mobility'&&[...ranges.values()].filter(n=>n>=circuit.setsPerMove).length>=circuit.moves?circuit.xp:config.rewards[type];
+    add(date,type,w.id,['strength','calisthenics'].includes(type)?'lift':['power','agility'].includes(type)?'speed':type,raw);
     if(!recordDays.has(date))recordDays.set(date,new Set());
     const hits=recordDays.get(date);
     for(const [id,value] of marks){
@@ -181,10 +184,9 @@ function replay(s,lookup,today,projection=0){
     const eligible=n>=firstMonday&&days.length>0;
     const entries=buckets.get(date)||new Map();
     let trained=false;
-    for(const [slot,{type,id}] of entries){
+    for(const [slot,{type,id,raw}] of entries){
       const active=!['nutrition','sleep'].includes(type);
       if(active&&type!=='record')trained=true;
-      const raw=config.rewards[type];
       post(date,slot,type,id,raw,active?Math.round(raw*(boost(weeks)-100)/100):0);
     }
     for(const row of projection?.ledger?.get(date)||[])award(date,row);

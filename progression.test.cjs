@@ -129,3 +129,13 @@ test('rank hook stays silent on reopening and warns only before a possible drop'
   assert.equal(after.status,'Demotion pending');assert.equal(read(s,21).rank,0);
   assert.equal(A.dateOf('2026-03-29T23:59:00'),'2026-03-29');
 });
+test('a substantial mobility circuit replaces the base once, excluding warmups, repeats and skipped work',()=>{
+ const s=fixture(),w=workout(0,'mobility');
+ w.exercises=['mobility-one','mobility-two','mobility-three'].map(id=>workout(0,id).exercises[0]);
+ s.workouts=[w,{...w,id:'second'}];
+ assert.equal(read(s,0).balance,60);
+ const set=w.exercises[2].sets[0];
+ set.warmup=true;assert.equal(read(s,0).balance,30);
+ set.warmup=false;set.skipped=true;assert.equal(read(s,0).balance,30);
+ set.skipped=false;w.exercises[2].exerciseId='mobility-two';assert.equal(read(s,0).balance,30);
+});

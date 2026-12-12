@@ -61,3 +61,6 @@ One optional reveal per saved session. Native dialog provides dismissal. Transie
 
 ## D4
 Prioritize today’s training on narrow layouts. Allow readers to pause automatic reveals and return to results. Use the existing timer clock and a zero fallback when inactive. Render previews from synthetic data only.
+
+## E1
+Raise the substantial mobility circuit from 30 to 60 base XP to restore training as the largest contributor. Retain the single daily slot. The other 19 simulation profiles are unchanged.
